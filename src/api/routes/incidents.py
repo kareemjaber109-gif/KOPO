@@ -21,12 +21,15 @@ from src.api.services.incident_service import (
     serialize_incident,
 )
 
+from src.api.security import CurrentUser, require_role
+
 router = APIRouter()
 
 
 @router.post("/incidents/aggregate", response_model=IncidentAggregateResponse)
 async def aggregate_incidents(
     payload: Optional[IncidentAggregateRequest] = Body(default=None),
+    _: CurrentUser = Depends(require_role("admin")),
     db: AsyncSession = Depends(get_db),
 ):
     req = payload or IncidentAggregateRequest()
@@ -124,6 +127,7 @@ async def get_incident(incident_id: int, db: AsyncSession = Depends(get_db)):
 async def update_incident(
     incident_id: int,
     payload: IncidentUpdateRequest,
+    user: CurrentUser = Depends(require_role("admin")),
     db: AsyncSession = Depends(get_db),
 ):
     inc = (
@@ -147,7 +151,7 @@ async def update_incident(
             .where(Alert.incident_id == incident_id, Alert.is_acknowledged.is_(False))
             .values(
                 is_acknowledged=True,
-                acknowledged_by=payload.analyst or "SOC Analyst",
+                acknowledged_by=user.name,
                 acknowledged_at=now,
             )
         )
@@ -160,6 +164,7 @@ async def update_incident(
 async def add_incident_note(
     incident_id: int,
     payload: NoteCreateRequest,
+    user: CurrentUser = Depends(require_role("user")),
     db: AsyncSession = Depends(get_db),
 ):
     inc = (
@@ -172,7 +177,7 @@ async def add_incident_note(
     note = IncidentNote(
         incident_id=incident_id,
         alert_id=None,
-        author=payload.author.strip(),
+        author=user.name,
         note=payload.note.strip(),
         created_at=now,
     )

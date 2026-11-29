@@ -17,6 +17,8 @@ from src.api.models import (
 )
 from src.api.services.incident_service import serialize_alert
 
+from src.api.security import CurrentUser, require_role
+
 router = APIRouter()
 
 
@@ -69,6 +71,7 @@ async def get_alerts(
 @router.patch("/alerts/bulk-acknowledge", response_model=BulkAcknowledgeResponse)
 async def bulk_acknowledge(
     payload: BulkAcknowledgeRequest,
+    user: CurrentUser = Depends(require_role("user")),
     db: AsyncSession = Depends(get_db),
 ):
     ids = sorted(set(payload.alert_ids))
@@ -84,7 +87,7 @@ async def bulk_acknowledge(
         .where(Alert.id.in_(matching))
         .values(
             is_acknowledged=True,
-            acknowledged_by=payload.analyst or "SOC Analyst",
+            acknowledged_by=user.name,
             acknowledged_at=now,
         )
     )
@@ -129,6 +132,7 @@ async def get_alert_detail(alert_id: int, db: AsyncSession = Depends(get_db)):
 async def acknowledge(
     alert_id: int,
     payload: Optional[AcknowledgeRequest] = Body(default=None),
+    user: CurrentUser = Depends(require_role("user")),
     db: AsyncSession = Depends(get_db),
 ):
     exists = (
@@ -138,7 +142,7 @@ async def acknowledge(
         raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found")
 
     now = datetime.utcnow()
-    analyst = (payload.analyst if payload and payload.analyst else "SOC Analyst")
+    analyst = user.name  # identity comes from the token, never from the request body
     await db.execute(
         update(Alert)
         .where(Alert.id == alert_id)
@@ -189,6 +193,7 @@ async def get_alert_notes(alert_id: int, db: AsyncSession = Depends(get_db)):
 async def add_alert_note(
     alert_id: int,
     payload: NoteCreateRequest,
+    user: CurrentUser = Depends(require_role("user")),
     db: AsyncSession = Depends(get_db),
 ):
     alert = (
@@ -200,7 +205,7 @@ async def add_alert_note(
     note = IncidentNote(
         alert_id=alert_id,
         incident_id=alert.incident_id,
-        author=payload.author.strip(),
+        author=user.name,
         note=payload.note.strip(),
         created_at=datetime.utcnow(),
     )

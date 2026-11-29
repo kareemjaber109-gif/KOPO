@@ -8,19 +8,19 @@ const MODEL_METADATA = {
     title: 'Random Forest',
     arch: 'Ensemble Classifier (Clean Benchmark)',
     role: 'Supervised Multi-Class & Benign Discrimination',
-    color: '#00d4ff',
+    color: 'var(--accent-cyan)',
   },
   xgboost: {
     title: 'XGBoost',
     arch: 'Gradient-Boosted Decision Trees + Isotonic Calibration',
     role: 'High-Precision Multi-Class Attack Identifier',
-    color: '#39d353',
+    color: 'var(--accent-green)',
   },
   lstm: {
     title: 'LSTM Sequential Network',
     arch: 'PyTorch Sequence Classifier',
     role: 'Temporal Flow Classifier',
-    color: '#bd93f9',
+    color: 'var(--accent-purple)',
   },
   isolation_forest: {
     title: 'Isolation Forest',
@@ -76,7 +76,7 @@ export default function Models() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'rgba(189, 147, 249, 0.12)', border: '1px solid rgba(189, 147, 249, 0.3)',
+            background: 'rgba(163, 113, 247, 0.12)', border: '1px solid rgba(163, 113, 247, 0.3)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-purple)'
           }}>
             <Cpu size={22} />
@@ -84,13 +84,13 @@ export default function Models() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.03em', color: 'var(--text-primary)' }}>
-                KOPO // AI MODEL TELEMETRY & BENCHMARKS
+                Models
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12, fontWeight: 700,
-                background: certified ? 'rgba(57,211,83,0.15)' : 'rgba(240,165,0,0.15)',
+                background: certified ? 'rgba(46, 160, 67,0.15)' : 'rgba(240,165,0,0.15)',
                 color: certified ? 'var(--accent-green)' : 'var(--accent-amber)',
-                border: `1px solid ${certified ? 'rgba(57,211,83,0.3)' : 'rgba(240,165,0,0.35)'}`
+                border: `1px solid ${certified ? 'rgba(46, 160, 67,0.3)' : 'rgba(240,165,0,0.35)'}`
               }}>
                 {auditStatus}
               </span>
@@ -327,8 +327,8 @@ export default function Models() {
                 key={c}
                 style={{
                   padding: '5px 14px', borderRadius: 'var(--radius-sm)', fontSize: 11,
-                  background: isBenign ? 'rgba(57, 211, 83, 0.1)' : 'rgba(0, 212, 255, 0.08)',
-                  border: `1px solid ${isBenign ? 'rgba(57, 211, 83, 0.3)' : 'rgba(0, 212, 255, 0.25)'}`,
+                  background: isBenign ? 'rgba(46, 160, 67, 0.1)' : 'rgba(56, 139, 253, 0.08)',
+                  border: `1px solid ${isBenign ? 'rgba(46, 160, 67, 0.3)' : 'rgba(56, 139, 253, 0.25)'}`,
                   color: isBenign ? 'var(--accent-green)' : 'var(--accent-cyan)',
                   fontFamily: 'var(--font-mono)', fontWeight: 600
                 }}

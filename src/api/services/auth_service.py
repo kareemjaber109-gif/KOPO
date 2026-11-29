@@ -9,10 +9,21 @@ from datetime import datetime, timedelta
 
 _PBKDF2_ITERATIONS = 100_000
 _EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
-_AUTH_SECRET = os.environ.get("KOPO_AUTH_SECRET", "kopo-soc-local-dev-signing-key-v1").encode("utf-8")
-ADMIN_INVITE_CODE = os.environ.get("KOPO_ADMIN_INVITE_CODE", "KOPO-ADMIN-2026")
-ADMIN_ROLES = {"admin", "lead"}
-USER_ROLES = {"tier1", "tier2"}
+_MIN_PASSWORD_LEN = 8
+
+# Signing secret: must come from the environment. Without it a random per-process
+# secret is used (tokens stop working after a restart) instead of a public default.
+_env_secret = os.environ.get("KOPO_AUTH_SECRET", "").strip()
+if len(_env_secret) < 32:
+    if _env_secret:
+        print("[KOPO auth] WARNING: KOPO_AUTH_SECRET is shorter than 32 chars; using a random per-process secret.")
+    else:
+        print("[KOPO auth] WARNING: KOPO_AUTH_SECRET not set; using a random per-process secret.")
+    _env_secret = secrets.token_hex(32)
+_AUTH_SECRET = _env_secret.encode("utf-8")
+
+# Admin self-registration is disabled unless an invite code is configured.
+ADMIN_INVITE_CODE = os.environ.get("KOPO_ADMIN_INVITE_CODE", "").strip() or None
 
 
 def validate_email_address(email: str) -> str:
@@ -23,8 +34,8 @@ def validate_email_address(email: str) -> str:
 
 
 def validate_password_strength(password: str, require_complexity: bool = True) -> str:
-    if not password or len(password) < 6:
-        raise ValueError("Password must be at least 6 characters long")
+    if not password or len(password) < _MIN_PASSWORD_LEN:
+        raise ValueError(f"Password must be at least {_MIN_PASSWORD_LEN} characters long")
     if len(password) > 128:
         raise ValueError("Password must be 128 characters or fewer")
     if require_complexity:
@@ -66,7 +77,8 @@ def issue_auth_token(user_id: int, email: str, role: str, portal: str) -> str:
         "email": email,
         "role": role,
         "portal": portal,
-        "exp": int((datetime.utcnow() + timedelta(hours=24)).timestamp()),
+        "iat": int(datetime.utcnow().timestamp()),
+        "exp": int((datetime.utcnow() + timedelta(hours=12)).timestamp()),
     }
     raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -76,6 +88,8 @@ def issue_auth_token(user_id: int, email: str, role: str, portal: str) -> str:
 
 def verify_auth_token(token: str) -> dict:
     if not token or "." not in token:
+        raise ValueError("Invalid authentication token")
+    if len(token) > 4096:
         raise ValueError("Invalid authentication token")
     b64, sig = token.rsplit(".", 1)
     expected_sig = hmac.new(_AUTH_SECRET, b64.encode("ascii"), hashlib.sha256).hexdigest()

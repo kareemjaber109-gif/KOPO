@@ -16,6 +16,10 @@ from src.api.services.detection_service import (
 from src.api.services.incident_service import aggregate_alerts_into_incidents
 from src.utils.logger import logger
 
+from src.api.security import CurrentUser, require_role
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
 router = APIRouter()
 
 
@@ -80,10 +84,16 @@ async def upload_flows(
     request: Request,
     file: UploadFile = File(...),
     aggregate_incidents: bool = Form(default=False),
+    _: CurrentUser = Depends(require_role("admin")),
     db: AsyncSession = Depends(get_db),
 ):
+    name = (file.filename or "").lower()
+    if not name.endswith((".csv", ".json", ".jsonl", ".ndjson")):
+        raise HTTPException(status_code=415, detail="Only .csv, .json or .jsonl flow files are accepted.")
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 5 MB).")
     engine = _require_ready_engine(request)
-    content = await file.read()
     try:
         flows, total_rows, skipped_rows = parse_uploaded_flows(
             file.filename or "flows.csv", content, max_rows=2000

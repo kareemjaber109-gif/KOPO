@@ -35,6 +35,9 @@ import { usePolling } from '../hooks/usePolling.js'
 import { api } from '../lib/api/client.ts'
 import { attackColor, formatTs, formatDate } from '../utils/helpers.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
+import AnimatedValue from '../components/AnimatedValue.jsx'
+import { can } from '../lib/permissions'
+import { validateNote } from '../lib/validation'
 
 function getCategoryIcon(type = '') {
   const t = type.toUpperCase()
@@ -61,7 +64,7 @@ function getCategoryIcon(type = '') {
 
 export default function Alerts() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { user } = useAuth()
+  const { user, openAuth } = useAuth()
 
   // URL-synced filter parameters
   const severityParam = searchParams.get('severity') || ''
@@ -192,7 +195,10 @@ export default function Alerts() {
 
   async function submitAlertNote(e) {
     e?.preventDefault()
-    if (!selectedAlert || !analystNotes.trim()) return
+    if (!selectedAlert) return
+    if (!user) { openAuth('login'); return }
+    const noteProblem = validateNote(analystNotes)
+    if (noteProblem) { showToast(noteProblem); return }
     setSavingNote(true)
     try {
       const author = user ? `${user.name} (${user.role})` : 'SOC Analyst'
@@ -249,18 +255,28 @@ export default function Alerts() {
 
   // Single & Bulk Acknowledge
   async function ackSingle(id) {
-    await api.acknowledge(id, user?.name || 'SOC Analyst')
-    showToast(`Incident #${id} acknowledged and marked as resolved`)
-    refresh()
+    if (!can(user, 'alerts.acknowledge')) { openAuth('login'); return }
+    try {
+      await api.acknowledge(id, user?.name || 'SOC Analyst')
+      showToast(`Alert #${id} acknowledged`)
+      refresh()
+    } catch (err) {
+      showToast(`Could not acknowledge: ${err.message}`)
+    }
   }
 
   async function handleBulkAcknowledge() {
     const ids = Array.from(selectedIds)
     if (!ids.length) return
-    const res = await api.bulkAcknowledge(ids, user?.name || 'SOC Analyst')
-    showToast(`Bulk resolved ${res.count ?? res.updated_count} security incidents`)
-    setSelectedIds(new Set())
-    refresh()
+    if (!can(user, 'alerts.acknowledge')) { openAuth('login'); return }
+    try {
+      const res = await api.bulkAcknowledge(ids, user?.name || 'SOC Analyst')
+      showToast(`Acknowledged ${res.count ?? res.updated_count} alerts`)
+      setSelectedIds(new Set())
+      refresh()
+    } catch (err) {
+      showToast(`Bulk acknowledge failed: ${err.message}`)
+    }
   }
 
   // Multi-select helpers
@@ -368,7 +384,7 @@ export default function Alerts() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // SOC ALERT QUEUE
+                Alert queue
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
@@ -442,7 +458,7 @@ export default function Alerts() {
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
           <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Total Ingested Alerts</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-            {totalCount.toLocaleString()}
+            <AnimatedValue value={totalCount} />
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Recorded by backend sensors</div>
         </div>
@@ -453,7 +469,7 @@ export default function Alerts() {
             Active Triage Queue
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--accent-red)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-            {activeCount.toLocaleString()}
+            <AnimatedValue value={activeCount} />
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Requires analyst acknowledgment</div>
         </div>
@@ -461,7 +477,7 @@ export default function Alerts() {
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
           <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Critical Escalations</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--threshold-high)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-            {criticalCount}
+            <AnimatedValue value={criticalCount} />
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Exceeds 92% severity threshold</div>
         </div>
@@ -469,7 +485,7 @@ export default function Alerts() {
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
           <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Mean ML Confidence</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-            {meanConfidence}%
+            <AnimatedValue value={`${meanConfidence}%`} />
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Ensemble consensus average</div>
         </div>
@@ -549,7 +565,7 @@ export default function Alerts() {
       {selectedIds.size > 0 && (
         <div className="animate-fade" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'rgba(0, 212, 255, 0.12)', border: '1px solid var(--accent-cyan)',
+          background: 'rgba(56, 139, 253, 0.12)', border: '1px solid var(--accent-cyan)',
           borderRadius: 'var(--radius-md)', padding: '10px 16px', marginBottom: 14
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: 'var(--accent-cyan)' }}>
@@ -561,7 +577,7 @@ export default function Alerts() {
             <button
               onClick={handleBulkAcknowledge}
               style={{
-                background: 'var(--accent-cyan)', color: '#000000', border: 'none',
+                background: 'var(--accent-cyan)', color: '#ffffff', border: 'none',
                 borderRadius: 'var(--radius-sm)', padding: '6px 14px', fontSize: 11, fontWeight: 800, cursor: 'pointer'
               }}
             >
@@ -693,7 +709,7 @@ export default function Alerts() {
                   onClick={() => { setFocusedIndex(idx); updateURL('id', a.id) }}
                   style={{
                     borderBottom: '1px solid var(--border)',
-                    background: isActive ? 'rgba(0, 212, 255, 0.12)' : isFocused ? 'rgba(0, 212, 255, 0.05)' : isSelected ? 'rgba(189, 147, 249, 0.08)' : a.is_acknowledged ? 'transparent' : 'rgba(255, 71, 87, 0.02)',
+                    background: isActive ? 'rgba(56, 139, 253, 0.12)' : isFocused ? 'rgba(56, 139, 253, 0.05)' : isSelected ? 'rgba(163, 113, 247, 0.08)' : a.is_acknowledged ? 'transparent' : 'rgba(255, 71, 87, 0.02)',
                     cursor: 'pointer',
                     transition: 'background 0.1s ease'
                   }}
@@ -793,7 +809,7 @@ export default function Alerts() {
                         <button
                           onClick={() => ackSingle(a.id)}
                           style={{
-                            background: 'rgba(57, 211, 83, 0.12)', border: '1px solid rgba(57, 211, 83, 0.35)',
+                            background: 'rgba(46, 160, 67, 0.12)', border: '1px solid rgba(46, 160, 67, 0.35)',
                             color: 'var(--accent-green)', padding: '3px 8px', borderRadius: 'var(--radius-sm)',
                             fontSize: 10, fontFamily: 'var(--font-mono)', cursor: 'pointer', fontWeight: 700
                           }}
@@ -875,7 +891,7 @@ export default function Alerts() {
                 </span>
                 <span style={{
                   fontSize: 10, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
-                  background: selectedAlert.is_acknowledged ? 'rgba(57,211,83,0.15)' : 'rgba(255,71,87,0.15)',
+                  background: selectedAlert.is_acknowledged ? 'rgba(46, 160, 67,0.15)' : 'rgba(255,71,87,0.15)',
                   color: selectedAlert.is_acknowledged ? 'var(--accent-green)' : 'var(--accent-red)'
                 }}>
                   {selectedAlert.is_acknowledged ? 'RESOLVED' : 'ACTIVE THREAT'}
@@ -893,8 +909,8 @@ export default function Alerts() {
                     Action: {selectedAlert.action}
                   </span>
                 )}
-                {selectedAlert.incident_id && (
-                  <Link to={`/incidents?id=${selectedAlert.incident_id}`} style={{ color: 'var(--accent-purple)', fontWeight: 700, textDecoration: 'none' }}>
+                {selectedAlert.incident_id && can(user, 'incidents.view') && (
+                  <Link to={`/console/incidents?id=${selectedAlert.incident_id}`} style={{ color: 'var(--accent-purple)', fontWeight: 700, textDecoration: 'none' }}>
                     INC-{selectedAlert.incident_id} ↗
                   </Link>
                 )}
@@ -1087,7 +1103,7 @@ export default function Alerts() {
                 <button
                   onClick={() => ackSingle(selectedAlert.id)}
                   style={{
-                    flex: 1, padding: 10, background: 'rgba(57, 211, 83, 0.15)',
+                    flex: 1, padding: 10, background: 'rgba(46, 160, 67, 0.15)',
                     border: '1px solid var(--accent-green)', color: 'var(--accent-green)',
                     borderRadius: 'var(--radius-sm)', fontWeight: 800, fontSize: 11, cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6

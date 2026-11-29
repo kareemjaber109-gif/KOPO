@@ -139,7 +139,7 @@ export default function System() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'rgba(0, 212, 255, 0.16)', border: '1px solid rgba(0, 212, 255, 0.35)',
+            background: 'rgba(56, 139, 253, 0.16)', border: '1px solid rgba(56, 139, 253, 0.35)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-cyan)'
           }}>
             <Server size={24} />
@@ -147,13 +147,13 @@ export default function System() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // SYSTEM & ENGINE DIAGNOSTICS
+                System health
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                background: healthData?.status === 'ok' ? 'rgba(57, 211, 83, 0.15)' : 'rgba(255, 71, 87, 0.15)',
+                background: healthData?.status === 'ok' ? 'rgba(46, 160, 67, 0.15)' : 'rgba(255, 71, 87, 0.15)',
                 color: healthData?.status === 'ok' ? 'var(--accent-green)' : 'var(--accent-red)',
-                fontWeight: 700, border: `1px solid ${healthData?.status === 'ok' ? 'rgba(57,211,83,0.3)' : 'rgba(255,71,87,0.3)'}`
+                fontWeight: 700, border: `1px solid ${healthData?.status === 'ok' ? 'rgba(46, 160, 67,0.3)' : 'rgba(255,71,87,0.3)'}`
               }}>
                 ● {healthData?.status === 'ok' ? 'API OPERATIONAL' : 'SYSTEM DEGRADED'}
               </span>
@@ -285,7 +285,7 @@ export default function System() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{
                       fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: 10, padding: '2px 6px', borderRadius: 4,
-                      background: ep.method === 'POST' ? 'rgba(0,212,255,0.15)' : ep.method === 'PATCH' ? 'rgba(240,165,0,0.15)' : 'rgba(57,211,83,0.15)',
+                      background: ep.method === 'POST' ? 'rgba(56, 139, 253,0.15)' : ep.method === 'PATCH' ? 'rgba(240,165,0,0.15)' : 'rgba(46, 160, 67,0.15)',
                       color: ep.method === 'POST' ? 'var(--accent-cyan)' : ep.method === 'PATCH' ? 'var(--accent-amber)' : 'var(--accent-green)'
                     }}>
                       {ep.method}

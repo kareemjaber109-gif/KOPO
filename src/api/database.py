@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from sqlalchemy import (
     Boolean,
@@ -122,7 +123,7 @@ class UserAccount(Base):
     name          = Column(String(120), nullable=False)
     email         = Column(String(180), unique=True, nullable=False, index=True)
     password_hash = Column(String(256), nullable=False)
-    role          = Column(String(32), nullable=False, default="tier1")
+    role          = Column(String(32), nullable=False, default="user")
     created_at    = Column(DateTime, nullable=False, default=datetime.utcnow)
     last_login_at = Column(DateTime, nullable=True)
 
@@ -164,30 +165,45 @@ def _apply_sqlite_migrations(sync_conn):
     )
 
 
-_DEFAULT_ACCOUNTS = [
-    ("Ahmed K. (Tier 2 Analyst)", "analyst@kopo.defense", "User@1234", "tier2"),
-    ("Layla S. (Tier 1 Triage)", "triage@kopo.defense", "User@1234", "tier1"),
-    ("Dr. Ziad (SOC Admin)", "admin@kopo.defense", "Admin@1234", "admin"),
+# Demo accounts are created ONLY when KOPO_SEED_DEMO_USERS=true (local demos).
+# They used to be created on every start-up with public passwords, which gave
+# every deployment a known admin login.
+_DEMO_ACCOUNTS = [
+    ("Demo User", "user@kopo.demo", "Demo@1234", "user"),
+    ("Demo Admin", "admin@kopo.demo", "Demo@1234", "admin"),
 ]
 
 
-async def _seed_default_users():
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
+async def _ensure_account(session, name: str, email: str, raw_pw: str, role: str) -> bool:
+    exists = (
+        await session.execute(select(UserAccount.id).where(UserAccount.email == email))
+    ).scalar_one_or_none()
+    if exists is not None:
+        return False
+    session.add(UserAccount(name=name, email=email, password_hash=hash_password(raw_pw), role=role))
+    return True
+
+
+async def _seed_users():
+    """Create the first admin from KOPO_ADMIN_EMAIL / KOPO_ADMIN_PASSWORD, and demo users if asked."""
     async with AsyncSessionLocal() as session:
         changed = False
-        for name, email, raw_pw, role in _DEFAULT_ACCOUNTS:
-            exists = (
-                await session.execute(select(UserAccount.id).where(UserAccount.email == email))
-            ).scalar_one_or_none()
-            if exists is None:
-                session.add(
-                    UserAccount(
-                        name=name,
-                        email=email,
-                        password_hash=hash_password(raw_pw),
-                        role=role,
-                    )
-                )
-                changed = True
+        admin_email = os.environ.get("KOPO_ADMIN_EMAIL", "").strip().lower()
+        admin_password = os.environ.get("KOPO_ADMIN_PASSWORD", "")
+        if admin_email and admin_password:
+            if len(admin_password) < 8:
+                logger.warning("KOPO_ADMIN_PASSWORD is shorter than 8 characters; admin account not created.")
+            else:
+                name = os.environ.get("KOPO_ADMIN_NAME", "Administrator").strip() or "Administrator"
+                changed |= await _ensure_account(session, name, admin_email, admin_password, "admin")
+        if _env_flag("KOPO_SEED_DEMO_USERS"):
+            logger.warning("KOPO_SEED_DEMO_USERS is on: demo accounts with public passwords exist. Never use this in production.")
+            for name, email, raw_pw, role in _DEMO_ACCOUNTS:
+                changed |= await _ensure_account(session, name, email, raw_pw, role)
         if changed:
             await session.commit()
 
@@ -197,7 +213,7 @@ async def init_db():
         await conn.run_sync(Base.metadata.create_all)
         if conn.dialect.name == "sqlite":
             await conn.run_sync(_apply_sqlite_migrations)
-    await _seed_default_users()
+    await _seed_users()
     logger.info("Database initialised")
 
 

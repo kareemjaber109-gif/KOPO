@@ -22,7 +22,45 @@ import { SEEDED_ALERTS, SEEDED_AGENT_APPROVALS, SEEDED_DRIFT_CLUSTERS } from './
 const IS_MOCK_ENV = import.meta.env.VITE_USE_MOCK === 'true'
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
+const ROLE_RANK: Record<string, number> = { user: 1, admin: 2 }
+const LEGACY_ROLES: Record<string, string> = { tier1: 'user', tier2: 'user', lead: 'admin' }
+const normalizeRole = (r?: string) => LEGACY_ROLES[r || ''] || (r === 'admin' ? 'admin' : 'user')
+
+function readToken(): string | null {
+  try { return localStorage.getItem('kopo_auth_token') } catch { return null }
+}
+
+function httpError(status: number, message: string) {
+  const err = new Error(message) as Error & { status?: number }
+  err.status = status
+  return err
+}
+
+/** Tell the app the session is no longer valid (expired / revoked token). */
+function signalUnauthorized(token: string | null = readToken()) {
+  if (!token) return  // nobody is signed in: nothing to end
+  try { window.dispatchEvent(new CustomEvent('kopo:unauthorized', { detail: { token } })) } catch { /* non-browser */ }
+}
+
 class MockAdapter {
+  /** Same role rules as the backend (src/api/security.py), so the demo behaves like production. */
+  private requireRole(min: string) {
+    const token = readToken()
+    if (!token || !token.startsWith('mock-token-')) {
+      signalUnauthorized()
+      throw httpError(401, 'Authentication required — please sign in.')
+    }
+    const account = this.getMockAccounts().find(a => `mock-token-${a.id}` === token)
+    if (!account) {
+      signalUnauthorized()
+      throw httpError(401, 'Session expired — please sign in again.')
+    }
+    if ((ROLE_RANK[normalizeRole(account.role)] || 0) < ROLE_RANK[min]) {
+      throw httpError(403, `Forbidden: this action requires the '${min}' role.`)
+    }
+    return account
+  }
+
   private alertsList: AlertResponse[] = [...SEEDED_ALERTS]
   private approvals: AgentApproval[] = [...SEEDED_AGENT_APPROVALS]
   private driftClusters: DriftCluster[] = [...SEEDED_DRIFT_CLUSTERS]
@@ -210,12 +248,14 @@ class MockAdapter {
   }
 
   async acknowledge(id: number): Promise<{ success: boolean; id: number }> {
+    this.requireRole('user')
     const found = this.alertsList.find(a => a.id === id)
     if (found) found.is_acknowledged = true
     return { success: true, id }
   }
 
   async bulkAcknowledge(ids: number[]): Promise<{ updated_count: number; count: number; alert_ids: number[] }> {
+    this.requireRole('user')
     let count = 0
     this.alertsList.forEach(a => {
       if (ids.includes(a.id) && !a.is_acknowledged) {
@@ -230,12 +270,14 @@ class MockAdapter {
     return this.alertNotes[alertId] || []
   }
 
-  async addAlertNote(alertId: number, note: string, author = 'SOC Analyst'): Promise<NoteResponse> {
+  async addAlertNote(alertId: number, note: string, _author = 'SOC Analyst'): Promise<NoteResponse> {
+    const me = this.requireRole('user')
+    if (!note.trim() || note.length > 4000) throw httpError(422, 'Note must be 1–4000 characters')
     const entry: NoteResponse = {
       id: Date.now(),
       alert_id: alertId,
       incident_id: null,
-      author,
+      author: me.name,
       note,
       created_at: new Date().toISOString(),
     }
@@ -258,22 +300,26 @@ class MockAdapter {
   }
 
   async aggregateIncidents() {
+    this.requireRole('admin')
     return { incidents_created: 0, incidents_updated: 0, alerts_linked: 0, incidents: [] }
   }
 
   async updateIncident(id: number, patch: any): Promise<IncidentDetailResponse> {
+    this.requireRole('admin')
     const inc = this.incidentsList.find(i => i.id === id)
     if (!inc) throw new Error('Incident not found')
     Object.assign(inc, patch, { updated_at: new Date().toISOString() })
     return this.incidentDetail(id)
   }
 
-  async addIncidentNote(id: number, note: string, author = 'SOC Analyst'): Promise<NoteResponse> {
+  async addIncidentNote(id: number, note: string, _author = 'SOC Analyst'): Promise<NoteResponse> {
+    const me = this.requireRole('user')
+    if (!note.trim() || note.length > 4000) throw httpError(422, 'Note must be 1–4000 characters')
     const entry: NoteResponse = {
       id: Date.now(),
       incident_id: id,
       alert_id: null,
-      author,
+      author: me.name,
       note,
       created_at: new Date().toISOString(),
     }
@@ -302,15 +348,21 @@ class MockAdapter {
   }
 
   async syncApprovals(): Promise<{ created: number }> {
+    this.requireRole('admin')
     return { created: 0 }
   }
 
-  async decideApproval(id: string, decision: 'approved' | 'denied', comment: string, analyst: string): Promise<AgentApproval> {
+  async decideApproval(id: string, decision: 'approved' | 'denied', comment: string, _analyst: string): Promise<AgentApproval> {
+    const me = this.requireRole('admin')
     const item = this.approvals.find(a => a.id === id)
-    if (!item) throw new Error(`Approval ${id} not found`)
+    if (!item) throw httpError(404, `Approval ${id} not found`)
+    if (item.status !== 'pending_human_approval') {
+      throw httpError(409, `Approval ${id} was already ${item.status} by ${item.decided_by || 'unknown'}.`)
+    }
+    if (decision === 'denied' && !comment.trim()) throw httpError(422, 'A comment is required when denying an action.')
     item.status = decision
-    item.audit_comment = comment
-    item.decided_by = analyst
+    item.audit_comment = comment.trim() || null
+    item.decided_by = `${me.name} <${me.email}> [${me.role}]`
     item.decided_at = new Date().toISOString()
     return item
   }
@@ -321,17 +373,17 @@ class MockAdapter {
 
   private getMockAccounts(): Array<{ id: number; name: string; email: string; password: string; role: string }> {
     const defaults = [
-      { id: 1, name: 'Ahmed K. (Tier 2 Analyst)', email: 'analyst@kopo.defense', password: 'User@1234', role: 'tier2' },
-      { id: 2, name: 'Layla S. (Tier 1 Triage)', email: 'triage@kopo.defense', password: 'User@1234', role: 'tier1' },
-      { id: 3, name: 'Dr. Ziad (SOC Admin)', email: 'admin@kopo.defense', password: 'Admin@1234', role: 'admin' },
+      // Demo-only accounts (mock mode). They never exist on a real backend.
+      { id: 1, name: 'Demo User', email: 'user@kopo.demo', password: 'Demo@1234', role: 'user' },
+      { id: 2, name: 'Demo Admin', email: 'admin@kopo.demo', password: 'Demo@1234', role: 'admin' },
     ]
     try {
-      const raw = localStorage.getItem('kopo_mock_accounts_v1')
+      const raw = localStorage.getItem('kopo_mock_accounts_v3')
       if (raw) {
         const parsed = JSON.parse(raw)
         if (Array.isArray(parsed) && parsed.length > 0) return parsed
       }
-      localStorage.setItem('kopo_mock_accounts_v1', JSON.stringify(defaults))
+      localStorage.setItem('kopo_mock_accounts_v3', JSON.stringify(defaults))
     } catch {
       // ignore storage errors
     }
@@ -340,7 +392,7 @@ class MockAdapter {
 
   private saveMockAccounts(accounts: Array<{ id: number; name: string; email: string; password: string; role: string }>) {
     try {
-      localStorage.setItem('kopo_mock_accounts_v1', JSON.stringify(accounts))
+      localStorage.setItem('kopo_mock_accounts_v3', JSON.stringify(accounts))
     } catch {
       // ignore
     }
@@ -351,38 +403,37 @@ class MockAdapter {
     email: string
     password: string
     confirm_password?: string
-    role?: 'tier1' | 'tier2' | 'admin'
+    role?: string
     portal?: 'user' | 'admin'
     invite_code?: string
   }): Promise<AuthResponse> {
     const email = (body.email || '').trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new Error('Please enter a valid email address')
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+      throw httpError(400, 'Please enter a valid email address')
     }
-    if (!body.name || body.name.trim().length < 2) {
-      throw new Error('Full name must be at least 2 characters')
+    if (!body.name || body.name.trim().length < 2 || body.name.trim().length > 120) {
+      throw httpError(400, 'Full name must be 2–120 characters')
     }
-    if (!body.password || body.password.length < 6 || !/[a-zA-Z]/.test(body.password) || !/\d/.test(body.password)) {
-      throw new Error('Password must be 6+ characters and include at least one letter and one number')
+    if (!body.password || body.password.length < 8 || body.password.length > 128 || !/[a-zA-Z]/.test(body.password) || !/\d/.test(body.password)) {
+      throw httpError(400, 'Password must be 8+ characters and include at least one letter and one number')
     }
     if (body.confirm_password !== undefined && body.confirm_password !== body.password) {
-      throw new Error('Passwords do not match')
+      throw httpError(400, 'Passwords do not match')
     }
 
     const portal = body.portal || 'user'
     const accounts = this.getMockAccounts()
     if (accounts.some(a => a.email === email)) {
-      throw new Error('An account with this email already exists. Please sign in with your password.')
+      throw httpError(409, 'An account with this email already exists. Sign in instead.')
     }
 
-    let role = body.role || 'tier1'
+    // Same rule as the backend: sign-up creates a "user"; admin needs an invite code.
+    let role = 'user'
     if (portal === 'admin') {
-      if ((body.invite_code || '').trim() !== 'KOPO-ADMIN-2026') {
-        throw new Error('Invalid administrator invite code')
+      if ((body.invite_code || '').trim() !== 'KOPO-DEMO-INVITE') {
+        throw httpError(403, 'Invalid administrator invite code.')
       }
       role = 'admin'
-    } else if (role === 'admin') {
-      throw new Error('Admin clearance cannot be self-assigned on User portal')
     }
 
     const created = { id: Date.now(), name: body.name.trim(), email, password: body.password, role }
@@ -397,26 +448,16 @@ class MockAdapter {
   async authLogin(body: { email: string; password: string; portal?: 'user' | 'admin' }): Promise<AuthResponse> {
     const email = (body.email || '').trim().toLowerCase()
     const portal = body.portal || 'user'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new Error('Please enter a valid email address')
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+      throw httpError(400, 'Please enter a valid email address')
     }
     const accounts = this.getMockAccounts()
     const found = accounts.find(a => a.email === email)
-    if (!found) {
-      throw new Error('No account found for this email address.')
-    }
-    if (found.password !== body.password) {
-      throw new Error('Incorrect password. Access denied.')
-    }
-    const isAdmin = found.role === 'admin' || found.role === 'lead'
-    if (portal === 'admin' && !isAdmin) {
-      throw new Error('Access denied: This account has Operator clearance. Use User Login (/login/user).')
-    }
-    if (portal === 'user' && isAdmin) {
-      throw new Error('This is an Administrator account. Please sign in via Admin Login (/login/admin).')
+    if (!found || found.password !== body.password) {
+      throw httpError(401, 'Invalid email or password.')
     }
     return {
-      user: { id: found.id, name: found.name, email: found.email, role: found.role },
+      user: { id: found.id, name: found.name, email: found.email, role: normalizeRole(found.role) },
       token: `mock-token-${found.id}`,
       portal,
     }
@@ -425,8 +466,9 @@ class MockAdapter {
   async authMe(token: string): Promise<AuthUser> {
     const accounts = this.getMockAccounts()
     const idStr = token.replace('mock-token-', '')
-    const found = accounts.find(a => String(a.id) === idStr) || accounts[0]
-    return { id: found.id, name: found.name, email: found.email, role: found.role }
+    const found = accounts.find(a => String(a.id) === idStr)
+    if (!found) throw httpError(401, 'Session expired — please sign in again.')
+    return { id: found.id, name: found.name, email: found.email, role: normalizeRole(found.role) }
   }
 }
 
@@ -435,10 +477,13 @@ class RealAdapter {
     const headers: Record<string, string> = options.body instanceof FormData
       ? {}
       : { 'Content-Type': 'application/json' }
+    const token = readToken()
+    if (token && !token.startsWith('mock-token-')) headers.Authorization = `Bearer ${token}`
     const res = await fetch(`${BASE}${path}`, {
-      headers: { ...headers, ...(options.headers as Record<string, string> | undefined) },
       ...options,
+      headers: { ...headers, ...(options.headers as Record<string, string> | undefined) },
     })
+    if (res.status === 401 && token && !path.startsWith('/auth/')) signalUnauthorized(token)
     if (!res.ok) {
       let msg = `HTTP ${res.status}: ${res.statusText}`
       try {
@@ -603,7 +648,7 @@ class RealAdapter {
     email: string
     password: string
     confirm_password?: string
-    role?: 'tier1' | 'tier2' | 'admin'
+    role?: string
     portal?: 'user' | 'admin'
     invite_code?: string
   }): Promise<AuthResponse> {
@@ -633,27 +678,27 @@ class RealAdapter {
 const mockInstance = new MockAdapter()
 const realInstance = new RealAdapter()
 
+/**
+ * Reads: in live mode, fall back to demo data ONLY when the backend is unreachable.
+ * HTTP errors (401/403/404/422...) are real answers and must reach the UI.
+ */
 async function withFallback<T>(realFn: () => Promise<T>, mockFn: () => Promise<T>): Promise<T> {
   if (IS_MOCK_ENV) return mockFn()
   try {
     return await realFn()
-  } catch {
+  } catch (err: any) {
+    if (err && typeof err.status === 'number') throw err
     return mockFn()
   }
 }
 
-async function authWithNetworkFallback<T>(realFn: () => Promise<T>, mockFn: () => Promise<T>): Promise<T> {
-  if (IS_MOCK_ENV) return mockFn()
-  try {
-    return await realFn()
-  } catch (err: any) {
-    // Only fall back to MockAdapter if backend is truly unreachable (network error without HTTP status)
-    if (err && typeof err.status === 'number') {
-      throw err
-    }
-    return mockFn()
-  }
+/** Writes and auth never fall back: pretending an action succeeded when it did not is worse than an error. */
+async function liveOnly<T>(realFn: () => Promise<T>, mockFn: () => Promise<T>): Promise<T> {
+  return IS_MOCK_ENV ? mockFn() : realFn()
 }
+
+// Auth never falls back to demo accounts when a real backend is configured.
+const authWithNetworkFallback = liveOnly
 
 export const api = {
   isMock: IS_MOCK_ENV,
@@ -665,40 +710,40 @@ export const api = {
   alerts: (params: Record<string, any> = {}) =>
     withFallback(() => realInstance.alerts(params), () => mockInstance.alerts(params)),
   detect: (body: any) =>
-    withFallback(() => realInstance.detect(body), () => mockInstance.detect(body)),
+    liveOnly(() => realInstance.detect(body), () => mockInstance.detect(body)),
   detectBatch: (flows: any[], aggregateIncidents = false) =>
-    withFallback(() => realInstance.detectBatch(flows, aggregateIncidents), () => mockInstance.detectBatch(flows)),
+    liveOnly(() => realInstance.detectBatch(flows, aggregateIncidents), () => mockInstance.detectBatch(flows)),
   uploadFlowsFile: (file: File, aggregateIncidents = false) =>
-    withFallback(() => realInstance.uploadFlowsFile(file, aggregateIncidents), () => mockInstance.uploadFlowsFile(file)),
+    liveOnly(() => realInstance.uploadFlowsFile(file, aggregateIncidents), () => mockInstance.uploadFlowsFile(file)),
   acknowledge: (id: number, analyst?: string) =>
-    withFallback(() => realInstance.acknowledge(id, analyst), () => mockInstance.acknowledge(id)),
+    liveOnly(() => realInstance.acknowledge(id, analyst), () => mockInstance.acknowledge(id)),
   bulkAcknowledge: (ids: number[], analyst?: string) =>
-    withFallback(() => realInstance.bulkAcknowledge(ids, analyst), () => mockInstance.bulkAcknowledge(ids)),
+    liveOnly(() => realInstance.bulkAcknowledge(ids, analyst), () => mockInstance.bulkAcknowledge(ids)),
   getAlertNotes: (id: number) =>
     withFallback(() => realInstance.getAlertNotes(id), () => mockInstance.getAlertNotes(id)),
   addAlertNote: (id: number, note: string, author?: string) =>
-    withFallback(() => realInstance.addAlertNote(id, note, author), () => mockInstance.addAlertNote(id, note, author)),
+    liveOnly(() => realInstance.addAlertNote(id, note, author), () => mockInstance.addAlertNote(id, note, author)),
   incidents: (params: Record<string, any> = {}) =>
     withFallback(() => realInstance.incidents(params), () => mockInstance.incidents()),
   incidentDetail: (id: number) =>
     withFallback(() => realInstance.incidentDetail(id), () => mockInstance.incidentDetail(id)),
   aggregateIncidents: (windowMinutes = 60, includeAcknowledged = false) =>
-    withFallback(
+    liveOnly(
       () => realInstance.aggregateIncidents(windowMinutes, includeAcknowledged),
       () => mockInstance.aggregateIncidents()
     ),
   updateIncident: (id: number, patch: any) =>
-    withFallback(() => realInstance.updateIncident(id, patch), () => mockInstance.updateIncident(id, patch)),
+    liveOnly(() => realInstance.updateIncident(id, patch), () => mockInstance.updateIncident(id, patch)),
   addIncidentNote: (id: number, note: string, author?: string) =>
-    withFallback(() => realInstance.addIncidentNote(id, note, author), () => mockInstance.addIncidentNote(id, note, author)),
+    liveOnly(() => realInstance.addIncidentNote(id, note, author), () => mockInstance.addIncidentNote(id, note, author)),
   modelReport: () =>
     withFallback(() => realInstance.modelReport(), () => mockInstance.modelReport()),
   getApprovals: () =>
     withFallback(() => realInstance.getApprovals(), () => mockInstance.getApprovals()),
   syncApprovals: () =>
-    withFallback(() => realInstance.syncApprovals(), () => mockInstance.syncApprovals()),
+    liveOnly(() => realInstance.syncApprovals(), () => mockInstance.syncApprovals()),
   decideApproval: (id: string, decision: 'approved' | 'denied', comment: string, analyst: string) =>
-    withFallback(
+    liveOnly(
       () => realInstance.decideApproval(id, decision, comment, analyst),
       () => mockInstance.decideApproval(id, decision, comment, analyst)
     ),
@@ -709,7 +754,7 @@ export const api = {
     email: string
     password: string
     confirm_password?: string
-    role?: 'tier1' | 'tier2' | 'admin'
+    role?: string
     portal?: 'user' | 'admin'
     invite_code?: string
   }) =>

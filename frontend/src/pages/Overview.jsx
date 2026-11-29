@@ -20,15 +20,17 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   AreaChart, Area, Brush, ReferenceLine, CartesianGrid, Cell, LabelList
 } from 'recharts'
+import { useAuth } from '../features/auth/AuthContext.jsx'
 import { Link } from 'react-router-dom'
 import { usePolling } from '../hooks/usePolling.js'
 import StatCard from '../components/StatCard.jsx'
 import { api } from '../lib/api/client.ts'
 import { attackColor, formatTs, formatDate } from '../utils/helpers.js'
 
-const PALETTE = ['#00d4ff', '#ff4757', '#f0a500', '#bd93f9', '#ff6b35', '#39d353', '#ff79c6']
+const PALETTE = ['var(--accent-cyan)', '#ff4757', '#f0a500', 'var(--accent-purple)', '#ff6b35', 'var(--accent-green)', '#ff79c6']
 
 export default function Overview() {
+  const { isAdmin } = useAuth()
   const fetchStats = useCallback(() => api.stats(), [])
   const fetchTimeline = useCallback(() => api.statsTimeline(24, '1h'), [])
   const fetchAlerts = useCallback(() => api.alerts({ limit: 200 }), [])
@@ -136,22 +138,22 @@ export default function Overview() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'linear-gradient(135deg, rgba(57, 211, 83, 0.2) 0%, rgba(0, 212, 255, 0.2) 100%)',
-            border: '1px solid rgba(57, 211, 83, 0.35)',
+            background: 'linear-gradient(135deg, rgba(46, 160, 67, 0.2) 0%, rgba(56, 139, 253, 0.2) 100%)',
+            border: '1px solid rgba(46, 160, 67, 0.35)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)',
-            boxShadow: '0 0 16px rgba(57, 211, 83, 0.2)'
+            boxShadow: '0 0 16px rgba(46, 160, 67, 0.2)'
           }}>
             <Shield size={24} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // SOC OPERATIONS OVERVIEW
+                Overview
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                background: 'rgba(57,211,83,0.15)', color: 'var(--accent-green)',
-                fontWeight: 700, border: '1px solid rgba(57,211,83,0.3)', display: 'flex', alignItems: 'center', gap: 4
+                background: 'rgba(46, 160, 67,0.15)', color: 'var(--accent-green)',
+                fontWeight: 700, border: '1px solid rgba(46, 160, 67,0.3)', display: 'flex', alignItems: 'center', gap: 4
               }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-green)', animation: 'pulse-dot 1.5s infinite' }} />
                 DEFCON 5 · GUARDED
@@ -159,8 +161,8 @@ export default function Overview() {
               {brushRange && (
                 <span style={{
                   fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                  background: 'rgba(0,212,255,0.15)', color: 'var(--accent-cyan)',
-                  fontWeight: 700, border: '1px solid rgba(0,212,255,0.3)'
+                  background: 'rgba(56, 139, 253,0.15)', color: 'var(--accent-cyan)',
+                  fontWeight: 700, border: '1px solid rgba(56, 139, 253,0.3)'
                 }}>
                   TIMELINE FILTER ACTIVE ({filteredAlerts.length} ALERTS)
                 </span>
@@ -186,19 +188,19 @@ export default function Overview() {
             </button>
           )}
 
-          <Link
-            to="/detect"
+          {isAdmin && <Link
+            to="/console/detect"
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
-              background: 'rgba(0, 212, 255, 0.12)', border: '1px solid var(--accent-cyan)',
+              background: 'rgba(56, 139, 253, 0.12)', border: '1px solid var(--accent-cyan)',
               color: 'var(--accent-cyan)', padding: '7px 16px', borderRadius: 'var(--radius-sm)',
               textDecoration: 'none', fontSize: 11, fontFamily: 'var(--font-mono)', fontWeight: 700,
-              boxShadow: '0 0 12px rgba(0, 212, 255, 0.15)'
+              boxShadow: '0 0 12px rgba(56, 139, 253, 0.15)'
             }}
           >
             <Zap size={13} />
             Live Flow Studio
-          </Link>
+          </Link>}
         </div>
       </div>
 
@@ -278,7 +280,7 @@ export default function Overview() {
                   )
                 }}
               />
-              <Area type="monotone" dataKey="total_analyzed" stroke="var(--accent-cyan)" fill="rgba(0, 212, 255, 0.14)" name="Analyzed" />
+              <Area type="monotone" dataKey="total_analyzed" stroke="var(--accent-cyan)" fill="rgba(56, 139, 253, 0.14)" name="Analyzed" />
               <Area type="monotone" dataKey="total_alerts" stroke="var(--accent-red)" fill="rgba(255, 71, 87, 0.2)" name="Alerts" />
               <Brush
                 dataKey="time"
@@ -402,7 +404,7 @@ export default function Overview() {
           </div>
 
           <Link
-            to="/alerts"
+            to="/console/alerts"
             style={{
               display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--accent-cyan)',
               textDecoration: 'none', fontFamily: 'var(--font-mono)', fontWeight: 700

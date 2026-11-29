@@ -11,6 +11,8 @@ from src.api.database import Alert, AnalysisLog, Incident, get_db
 from src.api.models import StatsResponse, TimelineBucket, TimelineResponse
 from src.utils.config import settings
 
+from src.api.security import require_role
+
 router = APIRouter()
 
 _BUCKET_MINUTES = {
@@ -177,7 +179,7 @@ async def get_stats_timeline(
     return TimelineResponse(hours=hours, bucket=bucket, buckets=ordered)
 
 
-@router.get("/model-report")
+@router.get("/model-report", dependencies=[Depends(require_role("admin"))])
 async def model_report(request: Request):
     engine = request.app.state.engine
     status = engine.status()

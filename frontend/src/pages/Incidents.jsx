@@ -17,17 +17,24 @@ import {
 import { api } from '../lib/api/client.ts'
 import { attackColor, formatDate, formatTs } from '../utils/helpers.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
+import { can, requiredRoleLabel } from '../lib/permissions'
+import { validateNote } from '../lib/validation'
 
 const STATUS_META = {
   open: { label: 'OPEN', color: 'var(--accent-red)', bg: 'rgba(255,71,87,0.14)' },
   investigating: { label: 'INVESTIGATING', color: 'var(--accent-amber)', bg: 'rgba(240,165,0,0.14)' },
-  resolved: { label: 'RESOLVED', color: 'var(--accent-green)', bg: 'rgba(57,211,83,0.14)' },
+  resolved: { label: 'RESOLVED', color: 'var(--accent-green)', bg: 'rgba(46, 160, 67,0.14)' },
   false_positive: { label: 'FALSE POSITIVE', color: 'var(--text-muted)', bg: 'rgba(139,148,158,0.14)' },
 }
 
 export default function Incidents() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { user } = useAuth()
+  const { user, openAuth } = useAuth()
+  const needRole = action => {
+    if (!user) { openAuth('login'); return true }
+    if (!can(user, action)) { showToast(`Requires ${requiredRoleLabel(action)} or higher`); return true }
+    return false
+  }
 
   const activeId = searchParams.get('id') ? Number(searchParams.get('id')) : null
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all')
@@ -100,6 +107,7 @@ export default function Incidents() {
   }
 
   async function handleAggregate() {
+    if (needRole('incidents.aggregate')) return
     setAggregating(true)
     try {
       const res = await api.aggregateIncidents(windowMinutes, false)
@@ -116,6 +124,7 @@ export default function Incidents() {
 
   async function handleStatusChange(newStatus, ackAlerts = false) {
     if (!detail) return
+    if (needRole('incidents.update')) return
     try {
       const analyst = user ? user.name : 'SOC Analyst'
       const updated = await api.updateIncident(detail.id, {
@@ -133,6 +142,8 @@ export default function Incidents() {
 
   async function handleAssign() {
     if (!detail) return
+    if (needRole('incidents.update')) return
+    if (assigneeInput.trim().length > 120) { showToast('Assignee name must be 120 characters or fewer'); return }
     try {
       const updated = await api.updateIncident(detail.id, {
         assigned_to: assigneeInput.trim(),
@@ -147,7 +158,10 @@ export default function Incidents() {
 
   async function handleAddNote(e) {
     e.preventDefault()
-    if (!detail || !noteInput.trim()) return
+    if (!detail) return
+    if (needRole('notes.create')) return
+    const noteProblem = validateNote(noteInput)
+    if (noteProblem) { showToast(noteProblem); return }
     try {
       const author = user ? `${user.name} (${user.role})` : 'SOC Analyst'
       await api.addIncidentNote(detail.id, noteInput.trim(), author)
@@ -187,14 +201,14 @@ export default function Incidents() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'rgba(189, 147, 249, 0.16)', border: '1px solid rgba(189, 147, 249, 0.35)',
+            background: 'rgba(163, 113, 247, 0.16)', border: '1px solid rgba(163, 113, 247, 0.35)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-purple)'
           }}>
             <GitMerge size={23} />
           </div>
           <div>
             <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-              KOPO // CORRELATED INCIDENTS WORKSPACE
+              Incidents
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
               Alert Aggregation by Source Host, Threat Vector & Time Window · Case Workflow & Persistent Notes
@@ -278,7 +292,7 @@ export default function Incidents() {
               style={{
                 padding: '6px 12px', fontSize: 11, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700,
                 border: `1px solid ${statusFilter === st ? 'var(--accent-cyan)' : 'var(--border)'}`,
-                background: statusFilter === st ? 'rgba(0, 212, 255, 0.14)' : 'var(--bg-elevated)',
+                background: statusFilter === st ? 'rgba(56, 139, 253, 0.14)' : 'var(--bg-elevated)',
                 color: statusFilter === st ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                 textTransform: 'uppercase'
               }}
@@ -330,7 +344,7 @@ export default function Incidents() {
                     style={{
                       padding: '12px 14px', borderRadius: 'var(--radius-md)', cursor: 'pointer',
                       border: `1px solid ${isSelected ? 'var(--accent-cyan)' : 'var(--border)'}`,
-                      background: isSelected ? 'rgba(0, 212, 255, 0.08)' : 'var(--bg-elevated)'
+                      background: isSelected ? 'rgba(56, 139, 253, 0.08)' : 'var(--bg-elevated)'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -446,7 +460,7 @@ export default function Incidents() {
                 {(detail.alerts || []).map(a => (
                   <Link
                     key={a.id}
-                    to={`/alerts?id=${a.id}`}
+                    to={`/console/alerts?id=${a.id}`}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       padding: '7px 10px', background: 'var(--bg-surface)', border: '1px solid var(--border)',

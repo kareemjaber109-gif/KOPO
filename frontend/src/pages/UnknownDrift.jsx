@@ -86,7 +86,7 @@ export default function UnknownDrift() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // UNKNOWN & FEATURE DRIFT TRIAGE
+                Unknown traffic & drift
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
@@ -119,8 +119,8 @@ export default function UnknownDrift() {
 
       {/* Honest Model Limits Disclosure Banner */}
       <div style={{
-        background: 'rgba(0, 212, 255, 0.06)',
-        border: '1px solid rgba(0, 212, 255, 0.3)',
+        background: 'rgba(56, 139, 253, 0.06)',
+        border: '1px solid rgba(56, 139, 253, 0.3)',
         borderRadius: 'var(--radius-md)',
         padding: '14px 18px',
         marginBottom: 20,
@@ -137,7 +137,7 @@ export default function UnknownDrift() {
       {/* Notification Banner */}
       {actionNotice && (
         <div className="animate-slide" style={{
-          background: 'rgba(57, 211, 83, 0.15)',
+          background: 'rgba(46, 160, 67, 0.15)',
           border: '1px solid var(--accent-green)',
           color: 'var(--accent-green)',
           padding: '10px 16px',
@@ -207,9 +207,9 @@ export default function UnknownDrift() {
                     padding: '14px 16px',
                     borderRadius: 'var(--radius-md)',
                     border: `1px solid ${isSelected ? 'var(--accent-cyan)' : 'var(--border)'}`,
-                    background: isSelected ? 'rgba(0, 212, 255, 0.08)' : 'var(--bg-elevated)',
+                    background: isSelected ? 'rgba(56, 139, 253, 0.08)' : 'var(--bg-elevated)',
                     cursor: 'pointer',
-                    boxShadow: isSelected ? '0 0 14px rgba(0, 212, 255, 0.15)' : 'none',
+                    boxShadow: isSelected ? '0 0 14px rgba(56, 139, 253, 0.15)' : 'none',
                     transition: 'all 0.15s ease'
                   }}
                 >
@@ -330,7 +330,7 @@ export default function UnknownDrift() {
                     flex: 1, minWidth: 180, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                     background: 'var(--accent-cyan)', color: '#ffffff', border: 'none',
                     borderRadius: 'var(--radius-sm)', padding: '10px 16px', fontSize: 12,
-                    fontWeight: 700, cursor: 'pointer', boxShadow: '0 0 12px rgba(0, 212, 255, 0.25)'
+                    fontWeight: 700, cursor: 'pointer', boxShadow: '0 0 12px rgba(56, 139, 253, 0.25)'
                   }}
                 >
                   <Tag size={13} />
@@ -341,7 +341,7 @@ export default function UnknownDrift() {
                   onClick={() => handleAction('allowlist')}
                   style={{
                     flex: 1, minWidth: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    background: 'rgba(57, 211, 83, 0.15)', color: 'var(--accent-green)',
+                    background: 'rgba(46, 160, 67, 0.15)', color: 'var(--accent-green)',
                     border: '1px solid var(--accent-green)', borderRadius: 'var(--radius-sm)',
                     padding: '10px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer'
                   }}

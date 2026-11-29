@@ -83,9 +83,11 @@ def test_health_reports_model_origin_and_run_id(synthetic_pointer):
     assert data["is_ready"] is False
 
 
-def test_detect_endpoint_returns_503_in_strict_mode(synthetic_pointer):
+def test_detect_endpoint_returns_503_in_strict_mode(synthetic_pointer, monkeypatch):
     """Verify /api/detect returns 503 when synthetic models are quarantined and real run is pending."""
     os.environ["KOPO_DEMO_MODE"] = "false"
+    # This test is about engine guardrails, not auth (auth is covered in test_auth_security.py).
+    monkeypatch.setenv("KOPO_AUTH_REQUIRED", "false")
     engine = DetectionEngine.get_instance()
     engine.load()
     app.state.engine = engine

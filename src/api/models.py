@@ -241,9 +241,9 @@ class DriftClusterResponse(BaseModel):
 class AuthRegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
     email: str = Field(..., min_length=5, max_length=180)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
     confirm_password: Optional[str] = None
-    role: Literal["tier1", "tier2", "admin"] = "tier1"
+    role: Optional[str] = None  # ignored: self-registration always creates a "user"
     portal: Literal["user", "admin"] = "user"
     invite_code: Optional[str] = None
 
@@ -252,6 +252,10 @@ class AuthLoginRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=180)
     password: str = Field(..., min_length=1, max_length=128)
     portal: Literal["user", "admin"] = "user"
+
+
+class RoleUpdateRequest(BaseModel):
+    role: Literal["user", "admin"]
 
 
 class AuthUserResponse(BaseModel):

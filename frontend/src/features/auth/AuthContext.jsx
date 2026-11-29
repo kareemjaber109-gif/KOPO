@@ -1,14 +1,8 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { api } from '../../lib/api/client.ts'
+import { normalizeRole } from '../../lib/permissions'
 
 const AuthContext = createContext(null)
-
-const DEFAULT_USER = {
-  id: 'analyst_ahmed',
-  name: 'Ahmed K. (Tier 2 Analyst)',
-  email: 'analyst@kopo.defense',
-  role: 'tier2', // 'tier1' | 'tier2' | 'admin'
-}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -17,9 +11,10 @@ export function AuthProvider({ children }) {
         return null
       }
       const stored = localStorage.getItem('kopo_auth_user')
-      return stored ? JSON.parse(stored) : DEFAULT_USER
+      // Nobody is signed in by default; a session needs both a user and a token.
+      return stored && localStorage.getItem('kopo_auth_token') ? JSON.parse(stored) : null
     } catch {
-      return DEFAULT_USER
+      return null
     }
   })
 
@@ -66,7 +61,7 @@ export function AuthProvider({ children }) {
     api.authMe(token)
       .then(freshUser => {
         if (!cancelled && freshUser) {
-          setUser(freshUser)
+          setUser({ ...freshUser, role: normalizeRole(freshUser.role) })
         }
       })
       .catch(err => {
@@ -78,34 +73,61 @@ export function AuthProvider({ children }) {
     return () => { cancelled = true }
   }, [])
 
-  async function login({ email, password, portal = 'user' }) {
-    const res = await api.authLogin({ email, password, portal })
-    setUser(res.user)
-    setToken(res.token)
+  // Write the session to storage right away (not in an effect): pages that mount after
+  // sign-in fire their first API calls before effects run, and need the token already there.
+  function persistSession(nextUser, nextToken) {
+    try {
+      if (nextToken) {
+        localStorage.setItem('kopo_auth_token', nextToken)
+        localStorage.setItem('kopo_auth_user', JSON.stringify(nextUser))
+        localStorage.removeItem('kopo_auth_logged_out')
+      } else {
+        localStorage.removeItem('kopo_auth_token')
+        localStorage.removeItem('kopo_auth_user')
+      }
+    } catch {
+      // storage unavailable: the session lives in memory only
+    }
+    setUser(nextUser)
+    setToken(nextToken)
+  }
+
+  // A 401 for the token we currently hold ends the session and asks to sign in again.
+  // 401s from requests sent with an older token (or none) are ignored.
+  useEffect(() => {
+    const onUnauthorized = e => {
+      let current = null
+      try { current = localStorage.getItem('kopo_auth_token') } catch { /* ignore */ }
+      if (!current || (e.detail?.token && e.detail.token !== current)) return
+      persistSession(null, null)
+      setAuthMode('login')
+      setIsAuthModalOpen(true)
+    }
+    window.addEventListener('kopo:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('kopo:unauthorized', onUnauthorized)
+  }, [])
+
+  const withRole = u => (u ? { ...u, role: normalizeRole(u.role) } : u)
+
+  async function login({ email, password }) {
+    const res = await api.authLogin({ email, password })
+    persistSession(withRole(res.user), res.token)
     setIsAuthModalOpen(false)
     return res
   }
 
-  async function signup({
-    name,
-    email,
-    password,
-    confirmPassword,
-    role = 'tier1',
-    portal = 'user',
-    inviteCode,
-  }) {
+  // Everyone signs up as a "user". An invite code (from the server admin) creates an "admin".
+  async function signup({ name, email, password, confirmPassword, inviteCode }) {
+    const code = (inviteCode || '').trim()
     const res = await api.authRegister({
       name,
       email,
       password,
       confirm_password: confirmPassword,
-      role,
-      portal,
-      invite_code: inviteCode,
+      portal: code ? 'admin' : 'user',
+      invite_code: code || undefined,
     })
-    setUser(res.user)
-    setToken(res.token)
+    persistSession(withRole(res.user), res.token)
     setIsAuthModalOpen(false)
     return res
   }
@@ -116,8 +138,7 @@ export function AuthProvider({ children }) {
     } catch {
       // ignore
     }
-    setUser(null)
-    setToken(null)
+    persistSession(null, null)
   }
 
   function openAuth(mode = 'login') {
@@ -129,7 +150,7 @@ export function AuthProvider({ children }) {
     setIsAuthModalOpen(false)
   }
 
-  const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'lead'))
+  const isAdmin = Boolean(user && normalizeRole(user.role) === 'admin')
 
   return (
     <AuthContext.Provider value={{

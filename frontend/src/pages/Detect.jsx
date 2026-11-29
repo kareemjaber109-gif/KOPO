@@ -682,6 +682,8 @@ export default function Detect() {
 
   async function handleBatchUpload() {
     if (!csvFileObj) return
+    if (!/\.(csv|json|jsonl|ndjson)$/i.test(csvFileObj.name)) { setError('Only .csv, .json or .jsonl flow files are accepted.'); return }
+    if (csvFileObj.size > 5 * 1024 * 1024) { setError('File too large — the limit is 5 MB.'); return }
     setBatchUploading(true)
     setError(null)
     try {
@@ -952,22 +954,22 @@ export default function Detect() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(189, 147, 249, 0.2) 100%)',
-            border: '1px solid rgba(0, 212, 255, 0.35)',
+            background: 'linear-gradient(135deg, rgba(56, 139, 253, 0.2) 0%, rgba(163, 113, 247, 0.2) 100%)',
+            border: '1px solid rgba(56, 139, 253, 0.35)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-cyan)',
-            boxShadow: '0 0 16px rgba(0, 212, 255, 0.2)'
+            boxShadow: '0 0 16px rgba(56, 139, 253, 0.2)'
           }}>
             <Shield size={24} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // LIVE THREAT DETECTION STUDIO
+                Live detection
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                background: 'rgba(57,211,83,0.15)', color: 'var(--accent-green)',
-                fontWeight: 700, border: '1px solid rgba(57,211,83,0.3)'
+                background: 'rgba(46, 160, 67,0.15)', color: 'var(--accent-green)',
+                fontWeight: 700, border: '1px solid rgba(46, 160, 67,0.3)'
               }}>
                 ● 35 GRANULAR ATTACK CLASSES ARMED
               </span>
@@ -986,12 +988,12 @@ export default function Detect() {
             title="Toggle Live Web Ingress stream from protected website & webhook API"
             style={{
               display: 'flex', alignItems: 'center', gap: 7,
-              background: isIngressActive ? 'linear-gradient(135deg, rgba(57,211,83,0.3) 0%, rgba(57,211,83,0.15) 100%)' : 'rgba(189,147,249,0.12)',
+              background: isIngressActive ? 'linear-gradient(135deg, rgba(46, 160, 67,0.3) 0%, rgba(46, 160, 67,0.15) 100%)' : 'rgba(163, 113, 247,0.12)',
               border: `1px solid ${isIngressActive ? 'var(--accent-green)' : 'var(--accent-purple)'}`,
               color: isIngressActive ? 'var(--accent-green)' : 'var(--accent-purple)',
               borderRadius: 'var(--radius-sm)', padding: '8px 14px', fontSize: 12, cursor: 'pointer',
               fontFamily: 'var(--font-mono)', fontWeight: 800,
-              boxShadow: isIngressActive ? '0 0 16px rgba(57,211,83,0.3)' : 'none',
+              boxShadow: isIngressActive ? '0 0 16px rgba(46, 160, 67,0.3)' : 'none',
               transition: 'all 0.2s ease'
             }}
           >
@@ -1019,12 +1021,12 @@ export default function Detect() {
               title="Continuous live network flow injection into detection engine"
               style={{
                 display: 'flex', alignItems: 'center', gap: 7,
-                background: isStreaming ? 'linear-gradient(135deg, rgba(255,71,87,0.3) 0%, rgba(255,71,87,0.15) 100%)' : 'linear-gradient(135deg, rgba(0,212,255,0.25) 0%, rgba(57,211,83,0.15) 100%)',
+                background: isStreaming ? 'linear-gradient(135deg, rgba(255,71,87,0.3) 0%, rgba(255,71,87,0.15) 100%)' : 'linear-gradient(135deg, rgba(56, 139, 253,0.25) 0%, rgba(46, 160, 67,0.15) 100%)',
                 border: `1px solid ${isStreaming ? 'var(--accent-red)' : 'var(--accent-cyan)'}`,
                 color: isStreaming ? 'var(--accent-red)' : 'var(--accent-cyan)',
                 borderRadius: 'var(--radius-sm)', padding: '8px 16px', fontSize: 12, cursor: 'pointer',
                 fontFamily: 'var(--font-mono)', fontWeight: 800,
-                boxShadow: isStreaming ? '0 0 16px rgba(255,71,87,0.4)' : '0 0 14px rgba(0,212,255,0.25)',
+                boxShadow: isStreaming ? '0 0 16px rgba(255,71,87,0.4)' : '0 0 14px rgba(56, 139, 253,0.25)',
                 transition: 'all 0.2s ease'
               }}
             >
@@ -1085,7 +1087,7 @@ export default function Detect() {
               title="Generate a brand new randomized flow"
               style={{
                 display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', fontSize: 11,
-                background: 'rgba(189,147,249,0.16)', border: '1px solid var(--accent-purple)',
+                background: 'rgba(163, 113, 247,0.16)', border: '1px solid var(--accent-purple)',
                 color: 'var(--accent-purple)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700,
                 transition: 'all 0.15s'
               }}
@@ -1104,9 +1106,9 @@ export default function Detect() {
               style={{
                 flex: 1, padding: '8px 14px', fontSize: 11, fontWeight: schemaMode === 77 ? 700 : 500,
                 borderRadius: 'var(--radius-sm)', border: 'none', cursor: 'pointer',
-                background: schemaMode === 77 ? 'rgba(0, 212, 255, 0.18)' : 'transparent',
+                background: schemaMode === 77 ? 'rgba(56, 139, 253, 0.18)' : 'transparent',
                 color: schemaMode === 77 ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                boxShadow: schemaMode === 77 ? '0 0 10px rgba(0, 212, 255, 0.2)' : 'none',
+                boxShadow: schemaMode === 77 ? '0 0 10px rgba(56, 139, 253, 0.2)' : 'none',
                 transition: 'all 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
               }}
             >
@@ -1118,9 +1120,9 @@ export default function Detect() {
               style={{
                 flex: 1, padding: '8px 14px', fontSize: 11, fontWeight: schemaMode === 10 ? 700 : 500,
                 borderRadius: 'var(--radius-sm)', border: 'none', cursor: 'pointer',
-                background: schemaMode === 10 ? 'rgba(0, 212, 255, 0.18)' : 'transparent',
+                background: schemaMode === 10 ? 'rgba(56, 139, 253, 0.18)' : 'transparent',
                 color: schemaMode === 10 ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                boxShadow: schemaMode === 10 ? '0 0 10px rgba(0, 212, 255, 0.2)' : 'none',
+                boxShadow: schemaMode === 10 ? '0 0 10px rgba(56, 139, 253, 0.2)' : 'none',
                 transition: 'all 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
               }}
             >
@@ -1141,18 +1143,18 @@ export default function Detect() {
               </span>
               <span style={{
                 fontSize: 11, padding: '3px 9px', borderRadius: 'var(--radius-sm)',
-                background: 'rgba(0, 212, 255, 0.15)', color: 'var(--accent-cyan)', fontWeight: 700,
-                border: '1px solid rgba(0, 212, 255, 0.3)'
+                background: 'rgba(56, 139, 253, 0.15)', color: 'var(--accent-cyan)', fontWeight: 700,
+                border: '1px solid rgba(56, 139, 253, 0.3)'
               }}>
                 {activeCategory}
               </span>
               <span style={{ color: 'var(--text-muted)', fontWeight: 800 }}>➔</span>
               <span style={{
                 fontSize: 11, padding: '3px 10px', borderRadius: 'var(--radius-sm)',
-                background: activeSubtype === 'BENIGN' ? 'rgba(57, 211, 83, 0.15)' : 'rgba(255, 71, 87, 0.15)',
+                background: activeSubtype === 'BENIGN' ? 'rgba(46, 160, 67, 0.15)' : 'rgba(255, 71, 87, 0.15)',
                 color: activeSubtype === 'BENIGN' ? 'var(--accent-green)' : 'var(--accent-red)',
                 fontFamily: 'var(--font-mono)', fontWeight: 700,
-                border: `1px solid ${activeSubtype === 'BENIGN' ? 'rgba(57, 211, 83, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`
+                border: `1px solid ${activeSubtype === 'BENIGN' ? 'rgba(46, 160, 67, 0.3)' : 'rgba(255, 71, 87, 0.3)'}`
               }}>
                 {activeSubtype}
               </span>
@@ -1377,7 +1379,7 @@ export default function Detect() {
             {(csvRows.length > 0 || csvFileObj) && (
               <div style={{
                 display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                background: 'rgba(0, 212, 255, 0.08)', border: '1px solid var(--border)',
+                background: 'rgba(56, 139, 253, 0.08)', border: '1px solid var(--border)',
                 borderBottom: 'none', padding: '6px 12px', fontSize: 11
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent-cyan)' }}>
@@ -1442,7 +1444,7 @@ export default function Detect() {
 
             {batchSummary && (
               <div style={{
-                background: 'rgba(57, 211, 83, 0.08)', border: '1px solid rgba(57, 211, 83, 0.35)',
+                background: 'rgba(46, 160, 67, 0.08)', border: '1px solid rgba(46, 160, 67, 0.35)',
                 borderBottom: 'none', padding: '8px 12px', fontSize: 11, color: 'var(--text-primary)'
               }}>
                 <b>Batch Scan Complete ({batchSummary.filename}):</b> {batchSummary.processed}/{batchSummary.total_rows} flows scanned ·{' '}
@@ -1477,7 +1479,7 @@ export default function Detect() {
                   color: loading || isStreaming ? 'var(--text-muted)' : '#ffffff',
                   border: 'none', borderRadius: 'var(--radius-sm)', padding: '10px 24px',
                   fontSize: 13, fontWeight: 700, cursor: (loading || isStreaming) ? 'not-allowed' : 'pointer',
-                  boxShadow: (loading || isStreaming) ? 'none' : '0 0 15px rgba(0, 212, 255, 0.3)',
+                  boxShadow: (loading || isStreaming) ? 'none' : '0 0 15px rgba(56, 139, 253, 0.3)',
                   transition: 'all 0.15s'
                 }}
               >
@@ -1489,7 +1491,7 @@ export default function Detect() {
                 onClick={isStreaming ? stopStreaming : startStreaming}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 7,
-                  background: isStreaming ? 'rgba(255,71,87,0.18)' : 'rgba(0, 212, 255, 0.12)',
+                  background: isStreaming ? 'rgba(255,71,87,0.18)' : 'rgba(56, 139, 253, 0.12)',
                   border: `1px solid ${isStreaming ? 'var(--accent-red)' : 'var(--accent-cyan)'}`,
                   color: isStreaming ? 'var(--accent-red)' : 'var(--accent-cyan)',
                   borderRadius: 'var(--radius-sm)', padding: '9px 18px', fontSize: 12, cursor: 'pointer',
@@ -1516,12 +1518,12 @@ export default function Detect() {
                 title="Stream real-time incoming traffic from your protected website / API consumer"
                 style={{
                   display: 'flex', alignItems: 'center', gap: 7,
-                  background: isIngressActive ? 'rgba(57, 211, 83, 0.18)' : 'rgba(189, 147, 249, 0.12)',
+                  background: isIngressActive ? 'rgba(46, 160, 67, 0.18)' : 'rgba(163, 113, 247, 0.12)',
                   border: `1px solid ${isIngressActive ? 'var(--accent-green)' : 'var(--accent-purple)'}`,
                   color: isIngressActive ? 'var(--accent-green)' : 'var(--accent-purple)',
                   borderRadius: 'var(--radius-sm)', padding: '9px 18px', fontSize: 12, cursor: 'pointer',
                   fontFamily: 'var(--font-mono)', fontWeight: 800,
-                  boxShadow: isIngressActive ? '0 0 16px rgba(57, 211, 83, 0.35)' : 'none',
+                  boxShadow: isIngressActive ? '0 0 16px rgba(46, 160, 67, 0.35)' : 'none',
                   transition: 'all 0.15s'
                 }}
               >
@@ -1644,7 +1646,7 @@ export default function Detect() {
                     <span style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Anomaly Score</span>
                     <span style={{
                       fontSize: 10, padding: '2px 7px', borderRadius: 4, fontWeight: 700,
-                      background: result.is_anomaly ? 'rgba(255,184,108,0.18)' : 'rgba(57,211,83,0.15)',
+                      background: result.is_anomaly ? 'rgba(255,184,108,0.18)' : 'rgba(46, 160, 67,0.15)',
                       color: result.is_anomaly ? '#ffb86c' : 'var(--accent-green)'
                     }}>
                       {result.is_anomaly ? 'ANOMALY' : 'NORMAL'}
@@ -1739,7 +1741,7 @@ export default function Detect() {
                     <Flame size={15} />
                     <span>SOC Incident Alert #{result.alert_id} Dispatched</span>
                   </div>
-                  <Link to="/alerts" style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--accent-cyan)', fontSize: 11, textDecoration: 'none', fontWeight: 600 }}>
+                  <Link to="/console/alerts" style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--accent-cyan)', fontSize: 11, textDecoration: 'none', fontWeight: 600 }}>
                     View in Alerts <ExternalLink size={11} />
                   </Link>
                 </div>
@@ -1756,17 +1758,17 @@ export default function Detect() {
         <div className="animate-slide" style={{
           marginTop: 24,
           background: 'var(--bg-surface)',
-          border: '1px solid rgba(57, 211, 83, 0.4)',
+          border: '1px solid rgba(46, 160, 67, 0.4)',
           borderRadius: 'var(--radius-lg)',
           padding: '22px 24px',
-          boxShadow: '0 0 24px rgba(57, 211, 83, 0.08)'
+          boxShadow: '0 0 24px rgba(46, 160, 67, 0.08)'
         }}>
           {/* Ingress Operational Header */}
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14, marginBottom: 18, borderBottom: '1px solid var(--border)', paddingBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{
                 width: 38, height: 38, borderRadius: 'var(--radius-md)',
-                background: 'rgba(57, 211, 83, 0.15)', border: '1px solid rgba(57, 211, 83, 0.3)',
+                background: 'rgba(46, 160, 67, 0.15)', border: '1px solid rgba(46, 160, 67, 0.3)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)'
               }}>
                 <Globe size={20} className="animate-pulse" />
@@ -1778,8 +1780,8 @@ export default function Detect() {
                   </span>
                   <span style={{
                     fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                    background: 'rgba(57, 211, 83, 0.15)', color: 'var(--accent-green)',
-                    fontWeight: 700, border: '1px solid rgba(57, 211, 83, 0.3)'
+                    background: 'rgba(46, 160, 67, 0.15)', color: 'var(--accent-green)',
+                    fontWeight: 700, border: '1px solid rgba(46, 160, 67, 0.3)'
                   }}>
                     ● LISTENING ON POST /api/detect
                   </span>
@@ -1819,7 +1821,7 @@ export default function Detect() {
                 onClick={() => setIsIngressSimulating(!isIngressSimulating)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
-                  background: isIngressSimulating ? 'rgba(255, 71, 87, 0.15)' : 'rgba(57, 211, 83, 0.15)',
+                  background: isIngressSimulating ? 'rgba(255, 71, 87, 0.15)' : 'rgba(46, 160, 67, 0.15)',
                   border: `1px solid ${isIngressSimulating ? 'var(--accent-red)' : 'var(--accent-green)'}`,
                   color: isIngressSimulating ? 'var(--accent-red)' : 'var(--accent-green)',
                   borderRadius: 'var(--radius-sm)', padding: '6px 14px', fontSize: 11, cursor: 'pointer',
@@ -1847,7 +1849,7 @@ export default function Detect() {
                 onClick={() => setShowSdkModal(true)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
-                  background: 'rgba(0, 212, 255, 0.12)', border: '1px solid var(--accent-cyan)',
+                  background: 'rgba(56, 139, 253, 0.12)', border: '1px solid var(--accent-cyan)',
                   color: 'var(--accent-cyan)', borderRadius: 'var(--radius-sm)', padding: '6px 14px',
                   fontSize: 11, cursor: 'pointer', fontWeight: 700
                 }}
@@ -1960,7 +1962,7 @@ export default function Detect() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <span style={{
                                 fontSize: 9, padding: '2px 5px', borderRadius: 3, fontWeight: 800,
-                                background: log.method === 'POST' ? 'rgba(57,211,83,0.15)' : 'rgba(0,212,255,0.15)',
+                                background: log.method === 'POST' ? 'rgba(46, 160, 67,0.15)' : 'rgba(56, 139, 253,0.15)',
                                 color: log.method === 'POST' ? 'var(--accent-green)' : 'var(--accent-cyan)',
                                 fontFamily: 'var(--font-mono)'
                               }}>
@@ -1986,9 +1988,9 @@ export default function Detect() {
                           <td style={{ padding: '10px 12px' }}>
                             <span style={{
                               fontSize: 10, padding: '3px 8px', borderRadius: 'var(--radius-sm)', fontWeight: 700,
-                              background: isAtk ? 'rgba(255,71,87,0.15)' : 'rgba(57,211,83,0.15)',
+                              background: isAtk ? 'rgba(255,71,87,0.15)' : 'rgba(46, 160, 67,0.15)',
                               color: isAtk ? 'var(--accent-red)' : 'var(--accent-green)',
-                              border: `1px solid ${isAtk ? 'rgba(255,71,87,0.3)' : 'rgba(57,211,83,0.3)'}`,
+                              border: `1px solid ${isAtk ? 'rgba(255,71,87,0.3)' : 'rgba(46, 160, 67,0.3)'}`,
                               fontFamily: 'var(--font-mono)'
                             }}>
                               {log.action}
@@ -2066,7 +2068,7 @@ export default function Detect() {
                   style={{
                     padding: '8px 14px', fontSize: 11, fontWeight: activeSdkTab === tab.id ? 800 : 500,
                     borderRadius: 'var(--radius-sm)', border: 'none', cursor: 'pointer',
-                    background: activeSdkTab === tab.id ? 'rgba(0, 212, 255, 0.18)' : 'var(--bg-elevated)',
+                    background: activeSdkTab === tab.id ? 'rgba(56, 139, 253, 0.18)' : 'var(--bg-elevated)',
                     color: activeSdkTab === tab.id ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                     transition: 'all 0.15s'
                   }}

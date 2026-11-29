@@ -36,3 +36,7 @@ frontend/dist/
 # OS
 .DS_Store
 Thumbs.db
+frontend/dist-artifact/
+frontend/.env.local
+frontend/.env.live
+

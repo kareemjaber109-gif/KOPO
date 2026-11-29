@@ -19,9 +19,13 @@ import {
 } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { useAuth } from '../features/auth/AuthContext'
+import { can, requiredRoleLabel } from '../lib/permissions'
 
 export default function AgentApprovals() {
-  const { user } = useAuth()
+  const { user, openAuth } = useAuth()
+  const canDecide = can(user, 'approvals.decide')
+  const canSync = can(user, 'approvals.sync')
+  const [decisionError, setDecisionError] = useState('')
   const [approvals, setApprovals] = useState([])
   const [filterStatus, setFilterStatus] = useState('pending_human_approval')
   const [loading, setLoading] = useState(true)
@@ -56,12 +60,19 @@ export default function AgentApprovals() {
   })
 
   function openConfirmModal(item, decision) {
+    if (!user) { openAuth('login'); return }
+    if (!canDecide) return
+    setDecisionError('')
     setModalAction({ item, decision })
     setDecisionComment(decision === 'approved' ? 'Mitigation verified and approved for automated firewall enforcement.' : 'Action rejected — potential false positive or duplicate rule.')
   }
 
   async function handleConfirmDecision() {
     if (!modalAction) return
+    const comment = decisionComment.trim()
+    if (modalAction.decision === 'denied' && !comment) { setDecisionError('A reason is required when rejecting an action.'); return }
+    if (comment.length > 2000) { setDecisionError('Comment must be 2000 characters or fewer.'); return }
+    setDecisionError('')
     setSubmitting(true)
     try {
       const analystName = user ? `${user.name} (${user.role})` : 'SOC Lead Analyst'
@@ -73,7 +84,7 @@ export default function AgentApprovals() {
       setModalAction(null)
       await loadApprovals()
     } catch (e) {
-      alert(`Error updating approval: ${e.message}`)
+      setDecisionError(e?.message || 'Could not record the decision.')
     } finally {
       setSubmitting(false)
     }
@@ -98,22 +109,22 @@ export default function AgentApprovals() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 'var(--radius-md)',
-            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.25) 0%, rgba(57, 211, 83, 0.15) 100%)',
-            border: '1px solid rgba(0, 212, 255, 0.4)',
+            background: 'linear-gradient(135deg, rgba(56, 139, 253, 0.25) 0%, rgba(46, 160, 67, 0.15) 100%)',
+            border: '1px solid rgba(56, 139, 253, 0.4)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-cyan)',
-            boxShadow: '0 0 16px rgba(0, 212, 255, 0.2)'
+            boxShadow: '0 0 16px rgba(56, 139, 253, 0.2)'
           }}>
             <CheckSquare size={24} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>
-                KOPO // AI AGENT ACTION APPROVAL QUEUE
+                Agent approvals
               </span>
               <span style={{
                 fontSize: 10, padding: '2px 8px', borderRadius: 12,
-                background: 'rgba(0, 212, 255, 0.15)', color: 'var(--accent-cyan)',
-                fontWeight: 700, border: '1px solid rgba(0, 212, 255, 0.3)'
+                background: 'rgba(56, 139, 253, 0.15)', color: 'var(--accent-cyan)',
+                fontWeight: 700, border: '1px solid rgba(56, 139, 253, 0.3)'
               }}>
                 ● HUMAN-IN-THE-LOOP CLEARANCE
               </span>
@@ -126,11 +137,16 @@ export default function AgentApprovals() {
 
         <div style={{ display: 'flex', gap: 8 }}>
           <button
-            onClick={async () => { await api.syncApprovals(); await loadApprovals() }}
-            disabled={loading}
+            onClick={async () => {
+              if (!user) { openAuth('login'); return }
+              try { await api.syncApprovals(); await loadApprovals() }
+              catch (e) { setSuccessToast(`Sync failed: ${e.message}`); setTimeout(() => setSuccessToast(null), 4000) }
+            }}
+            disabled={loading || (user && !canSync)}
+            title={user && !canSync ? `Requires ${requiredRoleLabel('approvals.sync')}` : undefined}
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
-              background: 'rgba(0, 212, 255, 0.12)', border: '1px solid var(--accent-cyan)',
+              background: 'rgba(56, 139, 253, 0.12)', border: '1px solid var(--accent-cyan)',
               color: 'var(--accent-cyan)', padding: '7px 14px', borderRadius: 'var(--radius-sm)',
               fontSize: 12, cursor: 'pointer', fontWeight: 700
             }}
@@ -156,7 +172,7 @@ export default function AgentApprovals() {
       {/* Success Notification */}
       {successToast && (
         <div className="animate-slide" style={{
-          background: 'rgba(57, 211, 83, 0.15)',
+          background: 'rgba(46, 160, 67, 0.15)',
           border: '1px solid var(--accent-green)',
           color: 'var(--accent-green)',
           padding: '10px 16px',
@@ -186,7 +202,7 @@ export default function AgentApprovals() {
                 display: 'flex', alignItems: 'center', gap: 6,
                 padding: '8px 16px', borderRadius: 'var(--radius-md)',
                 border: `1px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border)'}`,
-                background: isActive ? 'rgba(0, 212, 255, 0.12)' : 'var(--bg-surface)',
+                background: isActive ? 'rgba(56, 139, 253, 0.12)' : 'var(--bg-surface)',
                 color: isActive ? 'var(--accent-cyan)' : 'var(--text-secondary)',
                 fontSize: 12, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
                 transition: 'all 0.15s ease'
@@ -233,7 +249,7 @@ export default function AgentApprovals() {
                       padding: '14px 16px',
                       borderRadius: 'var(--radius-md)',
                       border: `1px solid ${isSelected ? 'var(--accent-cyan)' : 'var(--border)'}`,
-                      background: isSelected ? 'rgba(0, 212, 255, 0.08)' : 'var(--bg-elevated)',
+                      background: isSelected ? 'rgba(56, 139, 253, 0.08)' : 'var(--bg-elevated)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -245,14 +261,14 @@ export default function AgentApprovals() {
                         </span>
                         <span style={{
                           fontSize: 10, padding: '2px 7px', borderRadius: 4, fontWeight: 700,
-                          background: item.action === 'BLOCK_IP' ? 'rgba(255,71,87,0.15)' : 'rgba(189,147,249,0.15)',
+                          background: item.action === 'BLOCK_IP' ? 'rgba(255,71,87,0.15)' : 'rgba(163, 113, 247,0.15)',
                           color: item.action === 'BLOCK_IP' ? 'var(--accent-red)' : 'var(--accent-purple)'
                         }}>
                           {item.action}
                         </span>
                         <span style={{
                           fontSize: 10, padding: '2px 7px', borderRadius: 4, fontWeight: 700,
-                          background: item.status === 'approved' ? 'rgba(57,211,83,0.15)' : item.status === 'denied' ? 'rgba(255,71,87,0.15)' : 'rgba(240,165,0,0.15)',
+                          background: item.status === 'approved' ? 'rgba(46, 160, 67,0.15)' : item.status === 'denied' ? 'rgba(255,71,87,0.15)' : 'rgba(240,165,0,0.15)',
                           color: item.status === 'approved' ? 'var(--accent-green)' : item.status === 'denied' ? 'var(--accent-red)' : 'var(--accent-amber)'
                         }}>
                           {item.status === 'pending_human_approval' ? 'AWAITING APPROVAL' : item.status.toUpperCase()}
@@ -275,13 +291,13 @@ export default function AgentApprovals() {
                     </div>
 
                     {/* Action Buttons if Pending */}
-                    {isPending && (
+                    {isPending && canDecide && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
                         <button
                           onClick={(e) => { e.stopPropagation(); openConfirmModal(item, 'approved') }}
                           style={{
                             display: 'flex', alignItems: 'center', gap: 5, padding: '6px 12px', fontSize: 11,
-                            background: 'rgba(57, 211, 83, 0.15)', border: '1px solid var(--accent-green)',
+                            background: 'rgba(46, 160, 67, 0.15)', border: '1px solid var(--accent-green)',
                             color: 'var(--accent-green)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700
                           }}
                         >
@@ -352,7 +368,7 @@ export default function AgentApprovals() {
             </div>
 
             {selectedAction.decided_by && (
-              <div style={{ marginBottom: 16, background: 'rgba(0, 212, 255, 0.08)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+              <div style={{ marginBottom: 16, background: 'rgba(56, 139, 253, 0.08)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid rgba(56, 139, 253, 0.3)' }}>
                 <div style={{ fontSize: 11, color: 'var(--accent-cyan)', fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <UserCheck size={13} />
                   <span>Audit Trail Record</span>
@@ -371,13 +387,22 @@ export default function AgentApprovals() {
               </div>
             )}
 
-            {selectedAction.status === 'pending_human_approval' && (
+            {selectedAction.status === 'pending_human_approval' && !canDecide && (
+              <div className="role-gate" style={{ marginTop: 20 }}>
+                <span>🔒</span>
+                <span>{user
+                  ? <>Only a <b>{requiredRoleLabel('approvals.decide')}</b> or Administrator can approve or reject agent actions. You are signed in as <b>{user.role}</b>.</>
+                  : <>Sign in as a <b>{requiredRoleLabel('approvals.decide')}</b> to approve or reject this action.</>}
+                </span>
+              </div>
+            )}
+            {selectedAction.status === 'pending_human_approval' && canDecide && (
               <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                 <button
                   onClick={() => openConfirmModal(selectedAction, 'approved')}
                   style={{
                     flex: 1, padding: '10px 16px', background: 'var(--accent-green)',
-                    color: '#000000', border: 'none', borderRadius: 'var(--radius-sm)',
+                    color: '#ffffff', border: 'none', borderRadius: 'var(--radius-sm)',
                     fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
                   }}
                 >
@@ -441,6 +466,8 @@ export default function AgentApprovals() {
                 value={decisionComment}
                 onChange={e => setDecisionComment(e.target.value)}
                 rows={3}
+                maxLength={2000}
+                aria-invalid={!!decisionError}
                 style={{
                   width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border)',
                   color: 'var(--text-primary)', borderRadius: 'var(--radius-sm)', padding: 10, fontSize: 12, outline: 'none'
@@ -448,6 +475,7 @@ export default function AgentApprovals() {
               />
             </div>
 
+            {decisionError && <div className="field-error" role="alert" style={{ marginTop: -8, marginBottom: 12 }}>{decisionError}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
                 onClick={() => setModalAction(null)}

@@ -5,7 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.utils.config import settings
 from src.utils.logger import logger
 from src.api.database import init_db
+from fastapi import Depends
 from src.api.routes import alerts, approvals, auth, detect, drift, incidents, stats
+from src.api.security import get_current_user, require_role
 
 
 @asynccontextmanager
@@ -38,12 +40,15 @@ app.add_middleware(
 )
 
 app.include_router(auth.router,      prefix="/api", tags=["Auth"])
-app.include_router(detect.router,    prefix="/api", tags=["Detection"])
-app.include_router(alerts.router,    prefix="/api", tags=["Alerts"])
-app.include_router(incidents.router, prefix="/api", tags=["Incidents"])
-app.include_router(stats.router,     prefix="/api", tags=["Stats"])
-app.include_router(approvals.router, prefix="/api", tags=["Approvals"])
-app.include_router(drift.router,     prefix="/api", tags=["Drift"])
+# Users: Overview (stats) and the Alert queue. Everything else is admin-only.
+_user = [Depends(get_current_user)]
+_admin = [Depends(require_role("admin"))]
+app.include_router(alerts.router,    prefix="/api", tags=["Alerts"],    dependencies=_user)
+app.include_router(stats.router,     prefix="/api", tags=["Stats"],     dependencies=_user)
+app.include_router(detect.router,    prefix="/api", tags=["Detection"], dependencies=_admin)
+app.include_router(incidents.router, prefix="/api", tags=["Incidents"], dependencies=_admin)
+app.include_router(approvals.router, prefix="/api", tags=["Approvals"], dependencies=_admin)
+app.include_router(drift.router,     prefix="/api", tags=["Drift"],     dependencies=_admin)
 
 
 @app.get("/api/health", tags=["System"])

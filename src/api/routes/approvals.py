@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.api.database import AgentApprovalRecord, Alert, get_db
 from src.api.models import AgentApprovalDecisionRequest, AgentApprovalResponse
 
+from src.api.security import CurrentUser, require_role
+
 router = APIRouter()
 
 
@@ -141,7 +143,10 @@ async def list_approvals(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/approvals/sync")
-async def sync_approvals(db: AsyncSession = Depends(get_db)):
+async def sync_approvals(
+    _: CurrentUser = Depends(require_role("admin")),
+    db: AsyncSession = Depends(get_db),
+):
     created = await _sync_from_alerts(db)
     return {"created": created}
 
@@ -150,6 +155,7 @@ async def sync_approvals(db: AsyncSession = Depends(get_db)):
 async def decide_approval(
     approval_id: str,
     payload: AgentApprovalDecisionRequest,
+    user: CurrentUser = Depends(require_role("admin")),
     db: AsyncSession = Depends(get_db),
 ):
     rec = (
@@ -160,9 +166,17 @@ async def decide_approval(
     if rec is None:
         raise HTTPException(status_code=404, detail=f"Approval '{approval_id}' not found")
 
+    if rec.status != "pending_human_approval":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Approval '{approval_id}' was already {rec.status} by {rec.decided_by or 'unknown'}.",
+        )
+    if payload.decision == "denied" and not payload.comment.strip():
+        raise HTTPException(status_code=422, detail="A comment is required when denying an action.")
+
     rec.status = payload.decision
     rec.audit_comment = payload.comment.strip() or None
-    rec.decided_by = payload.analyst.strip()
+    rec.decided_by = f"{user.name} <{user.email}> [{user.role}]"[:100]
     rec.decided_at = datetime.utcnow()
     await db.commit()
     await db.refresh(rec)

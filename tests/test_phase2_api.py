@@ -72,6 +72,25 @@ def phase2_client(tmp_path, monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
 
     with TestClient(app) as client:
+        # Sign in as an admin so role-protected endpoints are reachable.
+        reg = client.post("/api/auth/register", json={
+            "name": "Phase2 Admin", "email": "phase2@kopo.io", "password": "Phase2Pass9",
+            "portal": "user",
+        })
+        assert reg.status_code == 201, reg.text
+
+        async def _promote():
+            from sqlalchemy import update as _update
+            from src.api.database import UserAccount
+            async with test_session_maker() as s:
+                await s.execute(_update(UserAccount).where(UserAccount.email == "phase2@kopo.io").values(role="admin"))
+                await s.commit()
+
+        asyncio.run(_promote())
+        login = client.post("/api/auth/login", json={
+            "email": "phase2@kopo.io", "password": "Phase2Pass9", "portal": "admin"})
+        assert login.status_code == 200, login.text
+        client.headers.update({"Authorization": f"Bearer {login.json()['token']}"})
         yield client, test_session_maker, test_db_path
 
     app.dependency_overrides.clear()

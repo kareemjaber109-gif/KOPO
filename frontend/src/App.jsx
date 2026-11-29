@@ -1,36 +1,69 @@
-import { useState, useEffect, useCallback } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import Sidebar from './components/Sidebar.jsx'
-import Overview from './pages/Overview.jsx'
-import Alerts from './pages/Alerts.jsx'
-import Incidents from './pages/Incidents.jsx'
-import Detect from './pages/Detect.jsx'
-import Models from './pages/Models.jsx'
-import UnknownDrift from './pages/UnknownDrift.jsx'
-import AgentApprovals from './pages/AgentApprovals.jsx'
-import System from './pages/System.jsx'
-import { AuthProvider } from './features/auth/AuthContext.jsx'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { HashRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { AlertTriangle, Lock } from 'lucide-react'
+import ConsoleHeader from './components/ConsoleHeader.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
+import { AuthProvider, useAuth } from './features/auth/AuthContext.jsx'
 import AuthModal from './features/auth/AuthModal.jsx'
-import LoginUser from './pages/LoginUser.jsx'
-import LoginAdmin from './pages/LoginAdmin.jsx'
 import { api } from './lib/api/client.ts'
-import { AlertTriangle } from 'lucide-react'
+import { safeStorage } from './lib/storage.js'
+import { canSeePage } from './lib/permissions.js'
 
-export default function App() {
+const Landing = lazy(() => import('./landing/Landing.jsx'))
+const AuthPage = lazy(() => import('./pages/AuthPage.jsx'))
+const Overview = lazy(() => import('./pages/Overview.jsx'))
+const Alerts = lazy(() => import('./pages/Alerts.jsx'))
+const Incidents = lazy(() => import('./pages/Incidents.jsx'))
+const Detect = lazy(() => import('./pages/Detect.jsx'))
+const Models = lazy(() => import('./pages/Models.jsx'))
+const UnknownDrift = lazy(() => import('./pages/UnknownDrift.jsx'))
+const AgentApprovals = lazy(() => import('./pages/AgentApprovals.jsx'))
+const System = lazy(() => import('./pages/System.jsx'))
+
+function Banner({ tone = 'attention', children }) {
+  return (
+    <div className={`flash flash-full flash-${tone}`} role="status">
+      <AlertTriangle size={14} aria-hidden="true" />
+      <span>{children}</span>
+    </div>
+  )
+}
+
+function PageFallback() {
+  return (
+    <div className="page-loading" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      <span>Loading…</span>
+    </div>
+  )
+}
+
+function NoAccess() {
+  return (
+    <div>
+      <div className="blankslate">
+        <Lock size={28} aria-hidden="true" />
+        <h2>You don’t have access to this page</h2>
+        <p>This section is for admins. Your account can use the Overview and the Alert queue.</p>
+        <Link to="/console" className="btn">Go to Overview</Link>
+      </div>
+    </div>
+  )
+}
+
+function Guard({ page, children }) {
+  const { user } = useAuth()
+  return canSeePage(user, page) ? children : <NoAccess />
+}
+
+function ConsoleLayout({ theme, toggleTheme }) {
+  const location = useLocation()
+  const { user } = useAuth()
   const [engineReady, setEngineReady] = useState(false)
   const [modelMeta, setModelMeta] = useState({ origin: 'unknown', runId: 'none', certified: true, runType: 'unknown' })
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('kopo_theme') || 'dark'
-  })
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-    localStorage.setItem('kopo_theme', theme)
-  }, [theme])
-
-  const toggleTheme = useCallback(() => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
-  }, [])
+  useEffect(() => { document.title = 'Console · KOPO' }, [])
 
   const checkHealth = useCallback(async () => {
     try {
@@ -40,7 +73,7 @@ export default function App() {
         origin: data.model_origin || 'unknown',
         runId: data.run_id || 'none',
         certified: data.certified ?? false,
-        runType: data.run_type || 'unknown'
+        runType: data.run_type || 'unknown',
       })
     } catch {
       setEngineReady(false)
@@ -54,105 +87,88 @@ export default function App() {
     return () => clearInterval(t)
   }, [checkHealth])
 
-  const isMock = api.isMock
+  // The API needs a signed-in user for everything, so the console does too.
+  if (!user) return <Navigate to="/signin" replace state={{ from: location.pathname }} />
 
   return (
+    <div className="console-shell">
+      <ConsoleHeader engineReady={engineReady} theme={theme} toggleTheme={toggleTheme} />
+
+      {api.isMock && <Banner>Demo mode: the console is running on sample data, not a live backend.</Banner>}
+      {!api.isMock && modelMeta.origin === 'synthetic' && (
+        <Banner tone="danger">Synthetic model run [{modelMeta.runId}] is active: demo weights only.</Banner>
+      )}
+      {!api.isMock && modelMeta.origin === 'real' && modelMeta.certified === false && (
+        <Banner>Research baseline [{modelMeta.runId}]: not certified, CIC-IDS2017 traffic only.</Banner>
+      )}
+
+      <main className="console-main">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <ErrorBoundary key={location.pathname}>
+              <Suspense fallback={<PageFallback />}>
+                <Routes location={location}>
+                  <Route index element={<Overview />} />
+                  <Route path="alerts" element={<Alerts />} />
+                  <Route path="alerts/:id" element={<Alerts />} />
+                  <Route path="incidents" element={<Guard page="incidents"><Incidents /></Guard>} />
+                  <Route path="detect" element={<Guard page="detect"><Detect /></Guard>} />
+                  <Route path="unknown" element={<Guard page="unknown"><UnknownDrift /></Guard>} />
+                  <Route path="approvals" element={<Guard page="approvals"><AgentApprovals /></Guard>} />
+                  <Route path="models" element={<Guard page="models"><Models /></Guard>} />
+                  <Route path="system" element={<Guard page="system"><System /></Guard>} />
+                  <Route path="*" element={<Navigate to="/console" replace />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </div>
+  )
+}
+
+function ThemedRoutes() {
+  const [theme, setTheme] = useState(() => safeStorage.get('kopo_theme') || 'dark')
+  const location = useLocation()
+
+  useEffect(() => { safeStorage.set('kopo_theme', theme) }, [theme])
+  // The marketing page is always dark; the console and sign-in pages follow the chosen theme.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', location.pathname === '/' ? 'dark' : theme)
+  }, [theme, location.pathname])
+
+  const toggleTheme = useCallback(() => setTheme(prev => (prev === 'dark' ? 'light' : 'dark')), [])
+
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/signin" element={<AuthPage mode="signin" />} />
+      <Route path="/signup" element={<AuthPage mode="signup" />} />
+      <Route path="/login/*" element={<Navigate to="/signin" replace />} />
+      <Route path="/console/*" element={<ConsoleLayout theme={theme} toggleTheme={toggleTheme} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
     <AuthProvider>
-      <BrowserRouter>
-        <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--bg-base)' }}>
-          <Sidebar engineReady={engineReady} theme={theme} toggleTheme={toggleTheme} />
-          
-          <main style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-base)', position: 'relative' }}>
-            {/* Top Mock Mode Indicator Banner */}
-            {isMock && (
-              <div style={{
-                background: 'rgba(240, 165, 0, 0.15)',
-                borderBottom: '1px solid rgba(240, 165, 0, 0.4)',
-                color: 'var(--accent-amber)',
-                padding: '6px 20px',
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                position: 'sticky',
-                top: 0,
-                zIndex: 50,
-                backdropFilter: 'blur(4px)'
-              }}>
-                <AlertTriangle size={13} />
-                <span>MOCK ADAPTER ACTIVE (VITE_USE_MOCK=true) · Running on realistic seeded telemetry dataset</span>
-              </div>
-            )}
-
-            {/* Quarantined Synthetic Run Banner when live backend is running synthetic weights */}
-            {!isMock && modelMeta.origin === 'synthetic' && (
-              <div style={{
-                background: 'rgba(255, 71, 87, 0.15)',
-                borderBottom: '1px solid rgba(255, 71, 87, 0.4)',
-                color: 'var(--accent-red)',
-                padding: '6px 20px',
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                position: 'sticky',
-                top: 0,
-                zIndex: 50,
-                backdropFilter: 'blur(4px)'
-              }}>
-                <AlertTriangle size={13} />
-                <span>
-                  QUARANTINED SYNTHETIC RUN ACTIVE [{modelMeta.runId}] · Model Origin: SYNTHETIC (Demo Only — Strict Real Benchmark Run Pending)
-                </span>
-              </div>
-            )}
-
-            {/* Research Baseline Disclosure Banner when real uncertified run is active */}
-            {!isMock && modelMeta.origin === 'real' && modelMeta.certified === false && (
-              <div style={{
-                background: 'rgba(240, 165, 0, 0.12)',
-                borderBottom: '1px solid rgba(240, 165, 0, 0.35)',
-                color: 'var(--accent-amber)',
-                padding: '5px 20px',
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                position: 'sticky',
-                top: 0,
-                zIndex: 50,
-                backdropFilter: 'blur(4px)'
-              }}>
-                <AlertTriangle size={13} />
-                <span>
-                  RESEARCH BASELINE [{modelMeta.runId}] · {modelMeta.runType} (Not Certified — CIC-IDS2017 In-Distribution Only; REVIEW Layer Active)
-                </span>
-              </div>
-            )}
-
-            <Routes>
-              <Route path="/"            element={<Overview />} />
-              <Route path="/alerts"      element={<Alerts />} />
-              <Route path="/alerts/:id"  element={<Alerts />} />
-              <Route path="/incidents"   element={<Incidents />} />
-              <Route path="/detect"      element={<Detect />} />
-              <Route path="/unknown"     element={<UnknownDrift />} />
-              <Route path="/approvals"   element={<AgentApprovals />} />
-              <Route path="/models"      element={<Models />} />
-              <Route path="/system"      element={<System />} />
-              <Route path="/login/user"  element={<LoginUser />} />
-              <Route path="/login/admin" element={<LoginAdmin />} />
-            </Routes>
-          </main>
-        </div>
+      <HashRouter>
+        <ErrorBoundary>
+          <Suspense fallback={<PageFallback />}>
+            <ThemedRoutes />
+          </Suspense>
+        </ErrorBoundary>
         <AuthModal />
-      </BrowserRouter>
+      </HashRouter>
     </AuthProvider>
   )
 }
