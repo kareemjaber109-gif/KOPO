@@ -4,6 +4,18 @@ import { normalizeRole } from '../../lib/permissions'
 
 const AuthContext = createContext(null)
 
+// Sessions saved by older builds (tier1/tier2/lead roles, old demo accounts) are
+// cleared once, so everyone starts signed out and sees Sign in / Sign up.
+const SESSION_SCHEMA = '3'
+try {
+  if (localStorage.getItem('kopo_session_schema') !== SESSION_SCHEMA) {
+    ['kopo_auth_token', 'kopo_auth_user', 'kopo_auth_logged_out'].forEach(k => localStorage.removeItem(k))
+    localStorage.setItem('kopo_session_schema', SESSION_SCHEMA)
+  }
+} catch {
+  // storage unavailable: nothing to clear
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {

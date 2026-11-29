@@ -76,7 +76,7 @@ function CountUp({ value, fmt = 'int', duration = 1.6 }) {
 /* ── Nav ──────────────────────────────────────────────────────────────────── */
 
 function Nav({ onJump }) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -94,16 +94,17 @@ function Nav({ onJump }) {
         </button>
         <nav className={`lp-links ${open ? 'is-open' : ''}`}>
           {links.map(([id, label]) => <button key={id} onClick={() => go(id)}>{label}</button>)}
-          {user
-            ? <Link to="/console" className="lp-btn lp-btn-primary lp-nav-cta-mobile">Open console</Link>
-            : <>
-                <Link to="/signin" className="lp-btn lp-btn-ghost lp-nav-cta-mobile">Sign in</Link>
-                <Link to="/signup" className="lp-btn lp-btn-primary lp-nav-cta-mobile">Sign up</Link>
-              </>}
         </nav>
         <div className="lp-nav-right">
           {user ? (
-            <Link to="/console" className="lp-btn lp-btn-outline lp-btn-sm">Open console</Link>
+            <>
+              <span className="lp-nav-user" title={user.email}>
+                <span className="lp-nav-avatar">{(user.name || '?').trim().charAt(0).toUpperCase()}</span>
+                <span className="lp-nav-user-text">{user.name}<em>{user.role === 'admin' ? 'Admin' : 'User'}</em></span>
+              </span>
+              <Link to="/console" className="lp-btn lp-btn-outline lp-btn-sm">Open console</Link>
+              <button type="button" className="lp-nav-signin" onClick={logout}>Sign out</button>
+            </>
           ) : (
             <>
               <Link to="/signin" className="lp-nav-signin">Sign in</Link>
