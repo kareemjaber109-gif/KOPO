@@ -1,4 +1,5 @@
 # FastAPI Entrypoint - Production Engine Active
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -68,10 +69,22 @@ async def health():
     }
 
 
-@app.get("/", tags=["System"])
-async def root():
-    return {
-        "name":    settings.app_name,
-        "version": settings.app_version,
-        "docs":    "/docs",
-    }
+# Serve the built website (frontend/dist) from the same address as the API, so a
+# single `python run_kopo.py` gives the whole app on one port with no proxy or CORS.
+# Registered last: /api/* and /docs keep priority over the static files.
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
+_SITE_DIR = Path(os.environ.get("KOPO_SITE_DIR") or Path(__file__).resolve().parents[2] / "frontend" / "dist")
+
+if (_SITE_DIR / "index.html").exists():
+    app.mount("/", StaticFiles(directory=str(_SITE_DIR), html=True), name="site")
+else:
+    @app.get("/", tags=["System"])
+    async def root():
+        return {
+            "name":    settings.app_name,
+            "version": settings.app_version,
+            "docs":    "/docs",
+            "site":    "not built - run `python run_kopo.py` or `npm run build` in frontend/",
+        }

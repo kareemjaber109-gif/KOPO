@@ -20,6 +20,21 @@ of Random Forest, XGBoost, and LSTM models — served through a REST API with a 
 
 ---
 
+## Quick Start (one click)
+
+1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/) (on Windows tick **Add python.exe to PATH**).
+2. Download this project (**Code → Download ZIP** and unzip, or `git clone`).
+3. Double-click **`KOPO.bat`** (Windows) or **`KOPO.command`** (macOS). On Linux run `python3 run_kopo.py`.
+
+The first run installs what it needs (a few minutes) and asks you to choose the **admin email and password**.
+Then your browser opens on `http://127.0.0.1:8000`. Sign in with that admin account; anyone else can
+click **Sign up** to get a **User** account (Overview + Alerts). Keep the window open; press `Ctrl+C` to stop.
+
+Node.js is only needed if you change the frontend code (the built site ships in `frontend/dist`).
+For the full ML/training stack use `python run_kopo.py --full`. Manual setup is in [SETUP.md](SETUP.md).
+
+---
+
 ## What Is This Project
 
 ThreatNet is a full-stack AI security system that detects network intrusions in real time.
