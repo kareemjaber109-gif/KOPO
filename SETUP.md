@@ -72,3 +72,48 @@ cd frontend
 npm run dev
 ```
 * الرابط: [http://localhost:5173](http://localhost:5173)
+
+---
+
+## 5. التشغيل على الداتا الحقيقية (Real data only)
+
+الفرونت إند **مافيهوش أي داتا وهمية**: كل اللي بيظهر جاي من الـ API وقاعدة البيانات. لو الباك إند مش شغال، الكونسول بيعرض شريط أحمر بيقول إنه مش قادر يوصل للـ API، ومش بيعرض أي أرقام.
+
+### ١) متغيرات البيئة للباك إند
+انسخ `.env.example` واملأ القيم (على الأقل):
+```powershell
+$env:KOPO_AUTH_SECRET = "<32+ random characters>"
+$env:KOPO_ADMIN_EMAIL = "admin@yourdomain.com"
+$env:KOPO_ADMIN_PASSWORD = "<strong password>"
+# optional: DATABASE_URL (default: sqlite+aiosqlite:///./data/alerts.db)
+```
+أول ما السيرفر يشتغل، حساب الأدمن ده بيتعمل لوحده. أي حد يعمل Sign up بيبقى **user**.
+
+### ٢) شغّل الباك إند
+```powershell
+python -m uvicorn src.api.main:app --port 8000
+```
+
+### ٣) شغّل الفرونت إند
+```powershell
+cd frontend
+npm run dev
+```
+الفرونت بيكلم `/api`، وVite بيحوّلها لـ `http://localhost:8000`. لو الفرونت مرفوع على سيرفر لوحده، حط عنوان الـ API في `frontend/.env`:
+```
+VITE_API_BASE_URL=https://your-api.example.com/api
+```
+وضيف عنوان الفرونت في `cors_origins` في `src/utils/config.py`.
+
+### ٤) الداتا بتيجي منين
+| الصفحة | المصدر |
+|---|---|
+| Overview | `/api/stats`, `/api/stats/timeline`, `/api/alerts` |
+| Alerts | `/api/alerts` (+ acknowledge / notes) |
+| Incidents | `/api/incidents` (بتتجمع من الـ alerts) |
+| Detection | `/api/detect`, `/api/flows/upload` — النتيجة دايمًا من المحرك |
+| Models / System | `/api/model-report`, `/api/health` (من ملفات `data/models`) |
+| Drift | `/api/drift-clusters` (alerts عليها `is_anomaly`) |
+| Approvals | `/api/approvals` (بتتولد من الـ alerts المفتوحة) |
+
+**ملاحظة:** الـ alerts بتتسجل لما المحرك يحلل flows (`/api/detect` أو رفع ملف). المحرك محتاج الموديلات المدرّبة في `data/models/<run>/` ومسار التشغيل في `data/models/current.json`. من غيرها الـ API شغال بس الـ detection بيرجع 503، وصفحة System بتبيّن ده.

@@ -190,10 +190,15 @@ async def model_report(request: Request):
     run_dir = Path(run_dir_str) if run_dir_str else (models_dir / "run_clean_benchmark_v1")
     if not run_dir.is_absolute():
         run_dir = Path.cwd() / run_dir
-    if not (run_dir / "manifest.json").exists():
+    active_run_id = current_cfg.get("active_run_id") or status.get("active_run_id")
+    # If the active run has no manifest, metrics come from another run. Say so, and never
+    # let that other run's "certified" flag describe the model that is actually loaded.
+    metrics_from_active_run = (run_dir / "manifest.json").exists()
+    if not metrics_from_active_run:
         run_dir = models_dir / "run_clean_benchmark_v1"
 
     manifest = _read_json_if_exists(run_dir / "manifest.json")
+    metrics_run_id = manifest.get("run_id") or run_dir.name
     cross_report = _read_json_if_exists(models_dir / "cross_dataset_evaluation_report.json")
     anom_manifest = _read_json_if_exists(models_dir / "anomaly" / "manifest.json")
     anom_report = _read_json_if_exists(models_dir / "anomaly" / "anomaly_evaluation_report.json")
@@ -208,18 +213,35 @@ async def model_report(request: Request):
     anom_cal = anom_manifest.get("calibration", {})
     anom_rec = anom_2018_report.get("benign_fpr_reconciliation", {})
 
-    certified = bool(manifest.get("certified", False))
-    run_type = manifest.get("run_type", "research_baseline")
+    engine_certified = bool(status.get("certified", False))
+    origin = str(current_cfg.get("data_origin") or status.get("data_origin") or "").lower()
+    certified = (
+        bool(manifest.get("certified", False))
+        and metrics_from_active_run
+        and engine_certified
+        and origin != "synthetic"
+    )
+    if metrics_from_active_run:
+        run_type = manifest.get("run_type", "research_baseline")
+    else:
+        run_type = "unverified"
     excluded_models = manifest.get("excluded_models", [])
     lstm_excluded = any("lstm" in str(item).lower() for item in excluded_models)
 
     status["certified"] = certified
     status["run_type"] = run_type
-    status["audit_status"] = (
-        "CERTIFIED PRODUCTION"
-        if certified
-        else "RESEARCH BASELINE (NOT CERTIFIED - PHASE 1 INCOMPLETE / OPEN AUDIT ITEMS)"
-    )
+    status["active_run_id"] = active_run_id
+    status["metrics_run_id"] = metrics_run_id
+    status["metrics_from_active_run"] = metrics_from_active_run
+    if certified:
+        status["audit_status"] = "CERTIFIED PRODUCTION"
+    elif metrics_from_active_run:
+        status["audit_status"] = "NOT CERTIFIED - research baseline"
+    else:
+        status["audit_status"] = (
+            f"NOT CERTIFIED - metrics are from run '{metrics_run_id}', "
+            f"not the loaded run '{active_run_id}'"
+        )
     status["training_dataset"] = manifest.get("training_dataset", "CIC-IDS2017 Clean Benchmark")
     status["decision_threshold"] = manifest.get("decision_threshold", 0.5)
     status["excluded_models"] = excluded_models

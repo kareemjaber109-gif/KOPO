@@ -62,8 +62,18 @@ function ConsoleLayout({ theme, toggleTheme }) {
   const { user } = useAuth()
   const [engineReady, setEngineReady] = useState(false)
   const [modelMeta, setModelMeta] = useState({ origin: 'unknown', runId: 'none', certified: true, runType: 'unknown' })
+  const [apiError, setApiError] = useState('')
 
   useEffect(() => { document.title = 'Console · KOPO' }, [])
+
+  // One banner for the whole console when the API is unreachable or failing.
+  useEffect(() => {
+    const onError = e => setApiError(e.detail?.message || 'The KOPO API is not responding.')
+    const onOk = () => setApiError('')
+    window.addEventListener('kopo:api-error', onError)
+    window.addEventListener('kopo:api-ok', onOk)
+    return () => { window.removeEventListener('kopo:api-error', onError); window.removeEventListener('kopo:api-ok', onOk) }
+  }, [])
 
   const checkHealth = useCallback(async () => {
     try {
@@ -94,11 +104,11 @@ function ConsoleLayout({ theme, toggleTheme }) {
     <div className="console-shell">
       <ConsoleHeader engineReady={engineReady} theme={theme} toggleTheme={toggleTheme} />
 
-      {api.isMock && <Banner>Demo mode: the console is running on sample data, not a live backend.</Banner>}
-      {!api.isMock && modelMeta.origin === 'synthetic' && (
+      {apiError && <Banner tone="danger">{apiError}</Banner>}
+      {modelMeta.origin === 'synthetic' && (
         <Banner tone="danger">Synthetic model run [{modelMeta.runId}] is active: demo weights only.</Banner>
       )}
-      {!api.isMock && modelMeta.origin === 'real' && modelMeta.certified === false && (
+      {modelMeta.origin === 'real' && modelMeta.certified === false && (
         <Banner>Research baseline [{modelMeta.runId}]: not certified, CIC-IDS2017 traffic only.</Banner>
       )}
 

@@ -6,7 +6,6 @@ import {
   Sun, Moon, LogOut, Home, ChevronDown,
 } from 'lucide-react'
 import { useAuth } from '../features/auth/AuthContext'
-import { api } from '../lib/api/client'
 import { canSeePage, ROLE_LABEL, normalizeRole } from '../lib/permissions'
 import KopoMark from './KopoMark.jsx'
 
@@ -76,7 +75,6 @@ export default function ConsoleHeader({ engineReady, theme, toggleTheme }) {
         <span className={`engine-pill ${engineReady ? 'is-up' : ''}`} title={engineReady ? 'Detection engine online' : 'Detection engine offline'}>
           <i aria-hidden="true" /> {engineReady ? 'Engine online' : 'Engine offline'}
         </span>
-        {api.isMock && <span className="Label Label--attention">Demo data</span>}
         <div className="app-header-spacer" />
         {user && <UserMenu user={user} theme={theme} toggleTheme={toggleTheme} logout={logout} />}
       </div>

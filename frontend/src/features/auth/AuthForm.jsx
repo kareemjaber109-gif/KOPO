@@ -2,14 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, Eye, EyeOff, X } from 'lucide-react'
 import { useAuth } from './AuthContext'
-import { api } from '../../lib/api/client.ts'
 import { validateLogin, validateSignup, passwordStrength, PASSWORD_MIN } from '../../lib/validation'
 
-const DEMO_ACCOUNTS = [
-  { label: 'Demo user', email: 'user@kopo.demo', note: 'Overview and alerts' },
-  { label: 'Demo admin', email: 'admin@kopo.demo', note: 'Full console' },
-]
-const DEMO_PASSWORD = 'Demo@1234'
 const STRENGTH = ['Too short', 'Weak', 'Fair', 'Good', 'Strong']
 
 function FieldError({ id, children }) {
@@ -81,12 +75,6 @@ export default function AuthForm({ mode, onModeChange, onSuccess, autoFocus = tr
     }
   }
 
-  function useDemo(acc) {
-    onModeChange?.('signin')
-    setEmail(acc.email)
-    setPassword(DEMO_PASSWORD)
-    setError('')
-  }
 
   return (
     <div className="auth-stack">
@@ -177,18 +165,6 @@ export default function AuthForm({ mode, onModeChange, onSuccess, autoFocus = tr
           : <>New to KOPO? <button type="button" className="btn-link" onClick={() => onModeChange?.('signup')}>Create an account</button></>}
       </div>
 
-      {api.isMock && (
-        <div className="box auth-demo">
-          <p className="auth-demo-title">Demo mode · password <code>{DEMO_PASSWORD}</code></p>
-          <div className="auth-demo-grid">
-            {DEMO_ACCOUNTS.map(acc => (
-              <button key={acc.email} type="button" className="btn btn-sm" onClick={() => useDemo(acc)}>
-                {acc.label}<span className="muted">{acc.note}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

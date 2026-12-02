@@ -96,7 +96,10 @@ export default function Models() {
               </span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Active Run: <code style={{ color: 'var(--accent-cyan)' }}>{activeRunId}</code> · {data?.training_dataset || 'CIC-IDS2017 Clean Benchmark'} ({data?.n_features ?? '—'} Features)
+              Active Run: <code style={{ color: 'var(--accent-cyan)' }}>{activeRunId}</code> · {data?.training_dataset || '—'} ({data?.n_features ?? '—'} Features)
+              {data && data.metrics_from_active_run === false && (
+                <> · Metrics below are from run <code>{data.metrics_run_id}</code>, not the loaded model</>
+              )}
             </div>
           </div>
         </div>

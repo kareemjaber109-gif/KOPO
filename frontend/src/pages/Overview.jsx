@@ -65,16 +65,9 @@ export default function Overview() {
         critical_alerts: b.critical_alerts,
       }))
     }
-    if (!alerts.length) return []
-    const sorted = [...alerts].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-    return sorted.map((a, idx) => ({
-      index: idx,
-      time: formatTs(a.timestamp),
-      total_analyzed: 1,
-      total_alerts: 1,
-      critical_alerts: a.severity_label === 'Critical' ? 1 : 0,
-    }))
-  }, [timelineData, alerts])
+    // No invented points: if the API has no timeline yet, the chart stays empty.
+    return []
+  }, [timelineData])
 
   // 3. Confidence Histogram with 0.75 and 0.92 threshold bins
   const histogramData = useMemo(() => {
@@ -117,7 +110,13 @@ export default function Overview() {
   const highSevAlerts = alerts.filter(a => a.severity_label === 'Critical' || a.severity_label === 'High').length
   const meanConfidence = alerts.length
     ? (alerts.reduce((acc, a) => acc + (a.confidence || 0), 0) / alerts.length * 100).toFixed(1)
-    : '0.0'
+    : null
+  const openCritical = alerts.filter(a => !a.is_acknowledged && a.severity_label === 'Critical').length
+  const openHigh = alerts.filter(a => !a.is_acknowledged && a.severity_label === 'High').length
+  const threatStatus = !alertsData ? 'Waiting for data'
+    : openCritical ? `${openCritical} open critical`
+    : openHigh ? `${openHigh} open high`
+    : 'No open high-severity alerts'
 
   return (
     <div style={{ padding: '24px 30px', maxWidth: 1600, margin: '0 auto', flex: 1 }}>
@@ -156,7 +155,7 @@ export default function Overview() {
                 fontWeight: 700, border: '1px solid rgba(46, 160, 67,0.3)', display: 'flex', alignItems: 'center', gap: 4
               }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-green)', animation: 'pulse-dot 1.5s infinite' }} />
-                DEFCON 5 · GUARDED
+                {threatStatus}
               </span>
               {brushRange && (
                 <span style={{
@@ -229,16 +228,16 @@ export default function Overview() {
         />
         <StatCard
           label="Mean AI Confidence"
-          value={`${meanConfidence}%`}
+          value={meanConfidence === null ? '—' : `${meanConfidence}%`}
           sub="Model consensus certainty"
           color="var(--accent-purple)"
           icon={Cpu}
         />
         <StatCard
           label="Backend Health"
-          value={healthData?.status === 'ok' ? 'HEALTHY' : 'DEGRADED'}
-          sub={api.isMock ? 'Mock Mode Active' : 'Live FastAPI :8000'}
-          color={healthData?.status === 'ok' ? 'var(--accent-green)' : 'var(--accent-amber)'}
+          value={!healthData ? 'Offline' : healthData.status === 'ok' ? 'Healthy' : 'Degraded'}
+          sub={!healthData ? 'API not reachable' : healthData.status === 'ok' ? 'Detection engine ready' : 'API up, detection engine not ready'}
+          color={!healthData ? 'var(--accent-red)' : healthData.status === 'ok' ? 'var(--accent-green)' : 'var(--accent-amber)'}
           icon={Shield}
         />
       </div>

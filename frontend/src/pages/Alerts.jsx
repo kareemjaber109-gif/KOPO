@@ -101,7 +101,7 @@ export default function Alerts() {
   const searchInputRef = useRef(null)
   const columnsMenuRef = useRef(null)
 
-  // Polling alerts from API (real or mock)
+  // Polling alerts from the KOPO API
   const fetchAlerts = useCallback(() => api.alerts({ limit: 500 }), [])
   const { data, refresh } = usePolling(fetchAlerts, 6000)
   const alerts = data?.alerts ?? []
@@ -343,7 +343,7 @@ export default function Alerts() {
   const resolvedCount = alerts.filter(a => a.is_acknowledged).length
   const criticalCount = alerts.filter(a => a.severity_label === 'Critical' && !a.is_acknowledged).length
   const meanConfidence = useMemo(() => {
-    if (!alerts.length) return 0
+    if (!alerts.length) return null
     const sum = alerts.reduce((acc, a) => acc + (a.confidence || 0), 0)
     return Math.round((sum / alerts.length) * 1000) / 10
   }, [alerts])
@@ -485,7 +485,7 @@ export default function Alerts() {
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
           <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Mean ML Confidence</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-            <AnimatedValue value={`${meanConfidence}%`} />
+            <AnimatedValue value={meanConfidence === null ? '—' : `${meanConfidence}%`} />
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Ensemble consensus average</div>
         </div>

@@ -121,12 +121,12 @@ export default function System() {
     },
     {
       name: 'Dual Autoencoder + IF Ensemble',
-      detail: `AnomalyPreprocessor (threshold=${reportData?.models?.anomaly_ensemble?.threshold?.toFixed?.(4) || '0.9872'})`,
+      detail: `AnomalyPreprocessor (threshold=${reportData?.models?.anomaly_ensemble?.threshold?.toFixed?.(4) || 'n/a'})`,
       active: Boolean(loadedFlags.anomaly_ensemble),
     },
   ]
 
-  const isMock = api.isMock
+  const apiOnline = Boolean(healthData)
 
   return (
     <div style={{ padding: '24px 32px', maxWidth: 1600, margin: '0 auto' }}>
@@ -192,9 +192,9 @@ export default function System() {
         </div>
 
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '14px 18px' }}>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Backend Mode</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: isMock ? 'var(--accent-amber)' : 'var(--accent-green)', marginTop: 6, fontFamily: 'var(--font-mono)' }}>
-            {isMock ? 'MOCK ADAPTER' : 'LIVE FASTAPI'}
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>API connection</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: apiOnline ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: 6, fontFamily: 'var(--font-mono)' }}>
+            {apiOnline ? 'Online' : 'Offline'}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
             {healthData?.certified ? 'Certified Release' : 'Research Baseline (Uncertified)'}
@@ -212,7 +212,7 @@ export default function System() {
         <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '14px 18px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Anomaly Threshold</div>
           <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--threshold-high)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
-            {reportData?.models?.anomaly_ensemble?.threshold?.toFixed?.(4) ?? '0.9872'}
+            {reportData?.models?.anomaly_ensemble?.threshold?.toFixed?.(4) ?? '—'}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>99th percentile benign baseline</div>
         </div>

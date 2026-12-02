@@ -971,11 +971,11 @@ export default function Detect() {
                 background: 'rgba(46, 160, 67,0.15)', color: 'var(--accent-green)',
                 fontWeight: 700, border: '1px solid rgba(46, 160, 67,0.3)'
               }}>
-                ● 35 GRANULAR ATTACK CLASSES ARMED
+                ● Sends flows to the live detection engine
               </span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Dynamic Multi-Signature Synthesis · Enterprise 77-Feature & Simplified 10-Feature Inspection
+              Build or upload network flows and get the engine’s verdict. Sample generators only create input; every result comes from the API.
             </div>
           </div>
         </div>
