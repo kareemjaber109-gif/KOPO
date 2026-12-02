@@ -391,7 +391,7 @@ def main(argv=None) -> int:
         log(f"{name:5s}: {d['rows']:>8,} rows | benign {d['benign']:>8,} | attack {d['attack']:>7,} | {d['by_source']}")
     log(f"arrays   -> {out}")
     log(f"scaler   -> {mdir / 'scaler_anomaly.pkl'}  (+ feature_names.json)")
-    log(f"summary  -> {out / 'summary.json'}  <- paste this file back to Claude")
+    log(f"summary  -> {out / 'summary.json'}")
     return 0
 
 
