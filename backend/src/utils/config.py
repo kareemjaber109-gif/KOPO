@@ -13,10 +13,10 @@ class Settings(BaseSettings):
     app_version: str = "1.0.0"
     debug: bool = True
 
-    # Paths
-    data_raw_dir: Path = Path("data/raw")
-    data_processed_dir: Path = Path("data/processed")
-    models_dir: Path = Path("data/models")
+    # Paths (using existing trained models and data in src/ml/KOPO/data)
+    data_raw_dir: Path = Path("src/ml/KOPO/data/raw")
+    data_processed_dir: Path = Path("src/ml/KOPO/data/processed")
+    models_dir: Path = Path("src/ml/KOPO/data/models")
     logs_dir: Path = Path("logs")
 
     # Database

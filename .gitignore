@@ -6,19 +6,28 @@ __pycache__/
 venv/
 *.egg-info/
 
-# Data (too large for Git)
+# Data & large archives (too large for Git)
 data/raw/
 data/processed/
 data/models/
+backend/data/
+backend/KOPO/
+backend/src/ml/KOPO/
+*.zip
 *.db
 *.sqlite
 
 # Logs
 logs/
 *.log
+backend/backend_log.txt
 
 # Env
 .env
+backend/.env
+
+# Scratch
+scratch/
 
 # Reports & plots
 reports/

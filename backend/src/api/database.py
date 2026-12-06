@@ -5,9 +5,28 @@ from sqlalchemy.orm import DeclarativeBase
 from src.utils.config import settings
 from src.utils.logger import logger
 
+def _normalize_db_url(url: str) -> str:
+    """Ensure PostgreSQL URLs use the asyncpg driver for SQLAlchemy async."""
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+asyncpg://", 1)
+    return url
+
+
+db_url = _normalize_db_url(settings.database_url)
+is_sqlite = db_url.startswith("sqlite")
+
+connect_args = (
+    {"check_same_thread": False}
+    if is_sqlite
+    else {"statement_cache_size": 0}
+)
+
 engine = create_async_engine(
-    settings.database_url,
-    connect_args={"check_same_thread": False},
+    db_url,
+    connect_args=connect_args,
+    pool_pre_ping=True,
 )
 
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)

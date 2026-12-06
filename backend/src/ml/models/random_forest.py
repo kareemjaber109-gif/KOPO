@@ -10,6 +10,7 @@ from src.utils.logger import logger
 class RFModel:
 
     def __init__(self):
+        self.class_names = []
         self.model = RandomForestClassifier(
             n_estimators=200,
             max_depth=22,
@@ -38,14 +39,37 @@ class RFModel:
     def predict_single(self, features: np.ndarray) -> dict:
         proba = self.predict_proba(features.reshape(1, -1))[0]
         pred  = int(np.argmax(proba))
-        return {
+        names = getattr(self, "class_names", None)
+
+        if names and pred < len(names):
+            cname = names[pred]
+        elif len(proba) > 2:
+            cname = f"class_{pred}"
+        else:
+            cname = "ATTACK" if pred == 1 else "BENIGN"
+
+        if names and len(names) == len(proba):
+            attack_prob = sum(float(proba[i]) for i, n in enumerate(names) if n != "BENIGN")
+        else:
+            attack_prob = float(proba[1]) if len(proba) == 2 else (1.0 - float(proba[0]))
+
+        is_attack = bool(cname != "BENIGN" or attack_prob >= 0.40)
+        label = "ATTACK" if is_attack else "BENIGN"
+        confidence = max(float(proba[pred]), attack_prob) if is_attack else float(proba[pred])
+
+        result = {
             "prediction":    pred,
-            "label":         "ATTACK" if pred == 1 else "BENIGN",
-            "confidence":    float(proba[pred]),
-            "proba_benign":  float(proba[0]),
-            "proba_attack":  float(proba[1]),
-            "is_attack":     pred == 1,
+            "label":         label,
+            "attack_type":   cname if (is_attack and cname not in ["BENIGN", "ATTACK"]) else label,
+            "confidence":    round(confidence, 4),
+            "is_attack":     is_attack,
         }
+        if names and len(names) == len(proba):
+            result["all_probabilities"] = {names[i]: float(p) for i, p in enumerate(proba)}
+        elif len(proba) == 2:
+            result["proba_benign"] = float(proba[0])
+            result["proba_attack"] = float(proba[1])
+        return result
 
     def evaluate(self, X_test: np.ndarray, y_test: np.ndarray) -> dict:
         y_pred  = self.predict(X_test)
