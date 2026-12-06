@@ -12,15 +12,20 @@ from sqlalchemy import (
     select,
     text,
 )
+from dotenv import load_dotenv
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 from src.api.services.auth_service import hash_password
 from src.utils.config import settings
 from src.utils.logger import logger
 
+load_dotenv()
+
+_is_sqlite = settings.database_url.startswith("sqlite")
 engine = create_async_engine(
     settings.database_url,
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False} if _is_sqlite else {},
+    pool_pre_ping=True,
 )
 
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
@@ -208,11 +213,42 @@ async def _seed_users():
             await session.commit()
 
 
+def _apply_postgres_migrations(sync_conn):
+    """Add any new columns to pre-existing PostgreSQL/Supabase tables without dropping data."""
+    pg_migrations = {
+        "alerts": {
+            "action": "VARCHAR(16)",
+            "incident_id": "INTEGER REFERENCES incidents(id) ON DELETE SET NULL",
+            "acknowledged_by": "VARCHAR(100)",
+            "acknowledged_at": "TIMESTAMP",
+            "anomaly_score": "DOUBLE PRECISION",
+            "is_anomaly": "BOOLEAN",
+        },
+        "analysis_log": {
+            "action": "VARCHAR(16)",
+            "source_ip": "VARCHAR(45)",
+            "dest_ip": "VARCHAR(45)",
+            "anomaly_score": "DOUBLE PRECISION",
+            "is_anomaly": "BOOLEAN",
+        },
+    }
+    for table_name, columns in pg_migrations.items():
+        for col_name, col_type in columns.items():
+            sync_conn.execute(
+                text(f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
+            )
+    sync_conn.execute(
+        text("CREATE INDEX IF NOT EXISTS ix_alerts_incident_id ON alerts (incident_id)")
+    )
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if conn.dialect.name == "sqlite":
             await conn.run_sync(_apply_sqlite_migrations)
+        elif conn.dialect.name == "postgresql":
+            await conn.run_sync(_apply_postgres_migrations)
     await _seed_users()
     logger.info("Database initialised")
 
